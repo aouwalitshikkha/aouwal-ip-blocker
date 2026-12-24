@@ -38,7 +38,7 @@ final class Aouwal_Rules_Repository {
 	}
 
 	/**
-	 * Get normalized settings.
+	 * Get settings while discarding malformed stored rules.
 	 *
 	 * @return array
 	 */
@@ -51,7 +51,33 @@ final class Aouwal_Rules_Repository {
 
 		$settings = wp_parse_args( $settings, self::defaults() );
 		$settings['enabled'] = ! empty( $settings['enabled'] );
-		$settings['rules'] = is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$stored_rules = is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$settings['rules'] = array();
+
+		foreach ( $stored_rules as $rule ) {
+			if ( ! is_array( $rule ) || empty( $rule['id'] ) || ! is_string( $rule['id'] ) || empty( $rule['type'] ) || ! is_string( $rule['type'] ) || ! isset( $rule['value'] ) || ! is_string( $rule['value'] ) ) {
+				continue;
+			}
+
+			if ( 'single' === $rule['type'] ) {
+				$value = Aouwal_IP_Validator::normalize_ip( $rule['value'] );
+			} elseif ( 'cidr' === $rule['type'] ) {
+				$value = Aouwal_IP_Validator::normalize_cidr( $rule['value'] );
+			} else {
+				continue;
+			}
+
+			if ( false === $value ) {
+				continue;
+			}
+
+			$settings['rules'][] = array(
+				'id'      => $rule['id'],
+				'type'    => $rule['type'],
+				'value'   => $value,
+				'enabled' => ! empty( $rule['enabled'] ),
+			);
+		}
 
 		return $settings;
 	}
@@ -95,7 +121,7 @@ final class Aouwal_Rules_Repository {
 		$settings = self::get_settings();
 
 		foreach ( $settings['rules'] as $rule ) {
-			if ( isset( $rule['type'], $rule['value'] ) && $type === $rule['type'] && $normalized === $rule['value'] ) {
+			if ( $type === $rule['type'] && $normalized === $rule['value'] ) {
 				return new WP_Error( 'duplicate_rule', __( 'This rule already exists.', 'aouwal-ip-blocker' ) );
 			}
 		}
@@ -107,7 +133,10 @@ final class Aouwal_Rules_Repository {
 			'enabled' => true,
 		);
 
-		self::save_settings( $settings );
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The blocking rule could not be saved. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+
 		return true;
 	}
 
@@ -125,7 +154,7 @@ final class Aouwal_Rules_Repository {
 			array_filter(
 				$settings['rules'],
 				static function ( $rule ) use ( $rule_id ) {
-					return ! isset( $rule['id'] ) || ! hash_equals( (string) $rule['id'], (string) $rule_id );
+					return ! hash_equals( (string) $rule['id'], (string) $rule_id );
 				}
 			)
 		);
@@ -134,8 +163,7 @@ final class Aouwal_Rules_Repository {
 			return false;
 		}
 
-		self::save_settings( $settings );
-		return true;
+		return self::save_settings( $settings );
 	}
 
 	/**
@@ -150,7 +178,7 @@ final class Aouwal_Rules_Repository {
 		$found = false;
 
 		foreach ( $settings['rules'] as &$rule ) {
-			if ( isset( $rule['id'] ) && hash_equals( (string) $rule['id'], (string) $rule_id ) ) {
+			if ( hash_equals( (string) $rule['id'], (string) $rule_id ) ) {
 				$rule['enabled'] = (bool) $enabled;
 				$found = true;
 				break;
@@ -159,21 +187,21 @@ final class Aouwal_Rules_Repository {
 		unset( $rule );
 
 		if ( $found ) {
-			self::save_settings( $settings );
+			return self::save_settings( $settings );
 		}
 
-		return $found;
+		return false;
 	}
 
 	/**
 	 * Toggle the blocking engine.
 	 *
 	 * @param boolean $enabled New state.
-	 * @return void
+	 * @return bool
 	 */
 	public static function set_global_enabled( $enabled ) {
 		$settings = self::get_settings();
 		$settings['enabled'] = (bool) $enabled;
-		self::save_settings( $settings );
+		return self::save_settings( $settings );
 	}
 }
