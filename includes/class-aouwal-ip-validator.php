@@ -67,8 +67,8 @@ final class Aouwal_IP_Validator {
 		$bits   = 8 * strlen( $packed );
 		$prefix = (int) $prefix_text;
 
-		if ( (string) $prefix !== ltrim( $prefix_text, '0' ) && '0' !== $prefix_text ) {
-			// Reject unusual padded forms such as /024.
+		if ( (string) $prefix !== $prefix_text ) {
+			// Reject non-canonical numeric forms such as /024.
 			return false;
 		}
 
