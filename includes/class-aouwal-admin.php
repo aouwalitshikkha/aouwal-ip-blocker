@@ -57,7 +57,7 @@ final class Aouwal_Admin {
 	 * @return void
 	 */
 	private static function redirect( $notice ) {
-		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found' );
+		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed' );
 		if ( ! in_array( $notice, $allowed, true ) ) {
 			$notice = 'updated';
 		}
@@ -89,7 +89,11 @@ final class Aouwal_Admin {
 		$result = Aouwal_Rules_Repository::add_rule( $type, $value );
 
 		if ( is_wp_error( $result ) ) {
-			self::redirect( 'duplicate' === $result->get_error_code() ? 'duplicate' : 'invalid' );
+			if ( 'duplicate_rule' === $result->get_error_code() ) {
+				self::redirect( 'duplicate' );
+			}
+
+			self::redirect( 'save_failed' === $result->get_error_code() ? 'save_failed' : 'invalid' );
 		}
 
 		self::redirect( 'added' );
@@ -105,7 +109,11 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_delete' );
 
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
-		self::redirect( Aouwal_Rules_Repository::delete_rule( $rule_id ) ? 'deleted' : 'not_found' );
+		$result = Aouwal_Rules_Repository::delete_rule( $rule_id );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'save_failed' );
+		}
+		self::redirect( $result ? 'deleted' : 'not_found' );
 	}
 
 	/**
@@ -120,7 +128,11 @@ final class Aouwal_Admin {
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
 
-		self::redirect( Aouwal_Rules_Repository::set_rule_enabled( $rule_id, $enabled ) ? 'updated' : 'not_found' );
+		$result = Aouwal_Rules_Repository::set_rule_enabled( $rule_id, $enabled );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'save_failed' );
+		}
+		self::redirect( $result ? 'updated' : 'not_found' );
 	}
 
 	/**
@@ -133,9 +145,9 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_toggle_global' );
 
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
-		Aouwal_Rules_Repository::set_global_enabled( $enabled );
+		$result = Aouwal_Rules_Repository::set_global_enabled( $enabled );
 
-		self::redirect( 'updated' );
+		self::redirect( $result ? 'updated' : 'save_failed' );
 	}
 
 	/**
@@ -153,7 +165,8 @@ final class Aouwal_Admin {
 			'updated'   => __( 'Settings updated.', 'aouwal-ip-blocker' ),
 			'invalid'   => __( 'Enter a valid IP address or CIDR network.', 'aouwal-ip-blocker' ),
 			'duplicate' => __( 'That rule already exists.', 'aouwal-ip-blocker' ),
-			'not_found' => __( 'The requested rule could not be found.', 'aouwal-ip-blocker' ),
+			'not_found'  => __( 'The requested rule could not be found.', 'aouwal-ip-blocker' ),
+			'save_failed' => __( 'The rule could not be saved. Please try again.', 'aouwal-ip-blocker' ),
 		);
 
 		$notice_key = isset( $_GET['aouwal_ip_notice'] ) ? sanitize_key( wp_unslash( $_GET['aouwal_ip_notice'] ) ) : '';
@@ -163,7 +176,7 @@ final class Aouwal_Admin {
 			<p><?php esc_html_e( 'Block individual IP addresses and CIDR networks from accessing this WordPress website.', 'aouwal-ip-blocker' ); ?></p>
 
 			<?php if ( isset( $notices[ $notice_key ] ) ) : ?>
-				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
+				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
 					<p><?php echo esc_html( $notices[ $notice_key ] ); ?></p>
 				</div>
 			<?php endif; ?>
