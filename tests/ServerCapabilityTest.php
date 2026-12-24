@@ -98,6 +98,25 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 		$this->assertSame( 'keep me', file_get_contents( $target ) );
 	}
 
+ 	public function test_server_software_from_server_is_unslashed_and_sanitized() {
+		$had_original = array_key_exists( 'SERVER_SOFTWARE', $_SERVER );
+		$original     = $had_original ? $_SERVER['SERVER_SOFTWARE'] : null;
+		$_SERVER['SERVER_SOFTWARE'] = 'Apache/2.4.58' . chr( 92 );
+
+		try {
+			$result = Aouwal_Server_Capability::detect_server();
+		} finally {
+			if ( $had_original ) {
+				$_SERVER['SERVER_SOFTWARE'] = $original;
+			} else {
+				unset( $_SERVER['SERVER_SOFTWARE'] );
+			}
+		}
+
+		$this->assertSame( 'apache', $result['server'] );
+		$this->assertSame( 'Apache/2.4.58', $result['raw_software'] );
+	}
+
 	public function test_non_string_server_software_is_treated_as_unknown() {
 		$result = Aouwal_Server_Capability::detect_server( array( 'Apache/2.4' ) );
 
