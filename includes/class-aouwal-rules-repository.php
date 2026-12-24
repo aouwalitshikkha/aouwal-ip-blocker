@@ -23,6 +23,7 @@ final class Aouwal_Rules_Repository {
 			'version' => AOUWAL_IP_BLOCKER_VERSION,
 			'enabled' => true,
 			'rules'   => array(),
+			'allowlist' => array(),
 		);
 	}
 
@@ -72,6 +73,34 @@ final class Aouwal_Rules_Repository {
 			}
 
 			$settings['rules'][] = array(
+				'id'      => $rule['id'],
+				'type'    => $rule['type'],
+				'value'   => $value,
+				'enabled' => ! empty( $rule['enabled'] ),
+			);
+		}
+
+		$stored_allowlist = is_array( $settings['allowlist'] ) ? $settings['allowlist'] : array();
+		$settings['allowlist'] = array();
+
+		foreach ( $stored_allowlist as $rule ) {
+			if ( ! is_array( $rule ) || empty( $rule['id'] ) || ! is_string( $rule['id'] ) || empty( $rule['type'] ) || ! is_string( $rule['type'] ) || ! isset( $rule['value'] ) || ! is_string( $rule['value'] ) ) {
+				continue;
+			}
+
+			if ( 'single' === $rule['type'] ) {
+				$value = Aouwal_IP_Validator::normalize_ip( $rule['value'] );
+			} elseif ( 'cidr' === $rule['type'] ) {
+				$value = Aouwal_IP_Validator::normalize_cidr( $rule['value'] );
+			} else {
+				continue;
+			}
+
+			if ( false === $value ) {
+				continue;
+			}
+
+			$settings['allowlist'][] = array(
 				'id'      => $rule['id'],
 				'type'    => $rule['type'],
 				'value'   => $value,
@@ -211,5 +240,98 @@ final class Aouwal_Rules_Repository {
 		$settings = self::get_settings();
 		$settings['enabled'] = (bool) $enabled;
 		return self::save_settings( $settings );
+	}
+
+	/**
+	 * Add a validated allowlist entry.
+	 *
+	 * @param string $type  single|cidr.
+	 * @param string $value Address or CIDR.
+	 * @return true|WP_Error
+	 */
+	public static function add_allowlist_rule( $type, $value ) {
+		if ( 'single' === $type ) {
+			$normalized = Aouwal_IP_Validator::normalize_ip( $value );
+		} elseif ( 'cidr' === $type ) {
+			$normalized = Aouwal_IP_Validator::normalize_cidr( $value );
+		} else {
+			return new WP_Error( 'invalid_type', __( 'Choose a valid allowlist rule type.', 'aouwal-ip-blocker' ) );
+		}
+
+		if ( false === $normalized ) {
+			return new WP_Error( 'invalid_address', __( 'Enter a valid IP address or CIDR network.', 'aouwal-ip-blocker' ) );
+		}
+
+		$settings = self::get_settings();
+		foreach ( $settings['allowlist'] as $rule ) {
+			if ( $type === $rule['type'] && $normalized === $rule['value'] ) {
+				return new WP_Error( 'duplicate_rule', __( 'This allowlist entry already exists.', 'aouwal-ip-blocker' ) );
+			}
+		}
+
+		$settings['allowlist'][] = array(
+			'id'      => wp_generate_uuid4(),
+			'type'    => $type,
+			'value'   => $normalized,
+			'enabled' => true,
+		);
+
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The allowlist entry could not be saved. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Delete an allowlist entry.
+	 *
+	 * @param string $rule_id Entry ID.
+	 * @return true|false|WP_Error
+	 */
+	public static function delete_allowlist_rule( $rule_id ) {
+		$settings = self::get_settings();
+		$before = count( $settings['allowlist'] );
+		$settings['allowlist'] = array_values(
+			array_filter(
+				$settings['allowlist'],
+				static function ( $rule ) use ( $rule_id ) {
+					return ! hash_equals( (string) $rule['id'], (string) $rule_id );
+				}
+			)
+		);
+		if ( $before === count( $settings['allowlist'] ) ) {
+			return false;
+		}
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The allowlist entry could not be deleted. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Enable or disable an allowlist entry.
+	 *
+	 * @param string  $rule_id Entry ID.
+	 * @param boolean $enabled New state.
+	 * @return true|false|WP_Error
+	 */
+	public static function set_allowlist_rule_enabled( $rule_id, $enabled ) {
+		$settings = self::get_settings();
+		$found = false;
+		foreach ( $settings['allowlist'] as &$rule ) {
+			if ( hash_equals( (string) $rule['id'], (string) $rule_id ) ) {
+				$rule['enabled'] = (bool) $enabled;
+				$found = true;
+				break;
+			}
+		}
+		unset( $rule );
+		if ( ! $found ) {
+			return false;
+		}
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The allowlist entry could not be updated. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+		return true;
 	}
 }
