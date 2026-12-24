@@ -109,7 +109,11 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_delete' );
 
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
-		self::redirect( Aouwal_Rules_Repository::delete_rule( $rule_id ) ? 'deleted' : 'not_found' );
+		$result = Aouwal_Rules_Repository::delete_rule( $rule_id );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'save_failed' );
+		}
+		self::redirect( $result ? 'deleted' : 'not_found' );
 	}
 
 	/**
@@ -124,7 +128,11 @@ final class Aouwal_Admin {
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
 
-		self::redirect( Aouwal_Rules_Repository::set_rule_enabled( $rule_id, $enabled ) ? 'updated' : 'not_found' );
+		$result = Aouwal_Rules_Repository::set_rule_enabled( $rule_id, $enabled );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'save_failed' );
+		}
+		self::redirect( $result ? 'updated' : 'not_found' );
 	}
 
 	/**
@@ -137,9 +145,9 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_toggle_global' );
 
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
-		Aouwal_Rules_Repository::set_global_enabled( $enabled );
+		$result = Aouwal_Rules_Repository::set_global_enabled( $enabled );
 
-		self::redirect( 'updated' );
+		self::redirect( $result ? 'updated' : 'save_failed' );
 	}
 
 	/**
