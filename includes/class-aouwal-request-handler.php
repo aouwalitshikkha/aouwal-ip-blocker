@@ -43,7 +43,8 @@ final class Aouwal_Request_Handler {
 		}
 
 		foreach ( $settings['rules'] as $rule ) {
-			if ( empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
+			// Defensively ignore malformed option data instead of risking a PHP warning or fatal error.
+			if ( ! is_array( $rule ) || empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
 				continue;
 			}
 
