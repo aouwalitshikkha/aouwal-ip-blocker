@@ -22,6 +22,9 @@ final class Aouwal_Admin {
 		add_action( 'admin_post_aouwal_ip_blocker_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_toggle_rule', array( __CLASS__, 'handle_toggle_rule' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_toggle_global', array( __CLASS__, 'handle_toggle_global' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_add_allowlist', array( __CLASS__, 'handle_add_allowlist' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_delete_allowlist', array( __CLASS__, 'handle_delete_allowlist' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_toggle_allowlist', array( __CLASS__, 'handle_toggle_allowlist' ) );
 	}
 
 	/**
@@ -57,7 +60,7 @@ final class Aouwal_Admin {
 	 * @return void
 	 */
 	private static function redirect( $notice ) {
-		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed' );
+		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_added', 'allow_deleted', 'allow_updated', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed' );
 		if ( ! in_array( $notice, $allowed, true ) ) {
 			$notice = 'updated';
 		}
@@ -136,6 +139,59 @@ final class Aouwal_Admin {
 	}
 
 	/**
+	 * Add an allowlist entry.
+	 *
+	 * @return void
+	 */
+	public static function handle_add_allowlist() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_add_allowlist' );
+		$type  = isset( $_POST['allowlist_type'] ) ? sanitize_key( wp_unslash( $_POST['allowlist_type'] ) ) : '';
+		$value = isset( $_POST['allowlist_value'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['allowlist_value'] ) ) ) : '';
+		$result = Aouwal_Rules_Repository::add_allowlist_rule( $type, $value );
+		if ( is_wp_error( $result ) ) {
+			if ( 'duplicate_rule' === $result->get_error_code() ) {
+				self::redirect( 'allow_duplicate' );
+			}
+			self::redirect( 'save_failed' === $result->get_error_code() ? 'allow_save_failed' : 'allow_invalid' );
+		}
+		self::redirect( 'allow_added' );
+	}
+
+	/**
+	 * Delete an allowlist entry.
+	 *
+	 * @return void
+	 */
+	public static function handle_delete_allowlist() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_delete_allowlist' );
+		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
+		$result = Aouwal_Rules_Repository::delete_allowlist_rule( $rule_id );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'allow_save_failed' );
+		}
+		self::redirect( $result ? 'allow_deleted' : 'allow_not_found' );
+	}
+
+	/**
+	 * Enable or disable an allowlist entry.
+	 *
+	 * @return void
+	 */
+	public static function handle_toggle_allowlist() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_toggle_allowlist' );
+		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
+		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
+		$result = Aouwal_Rules_Repository::set_allowlist_rule_enabled( $rule_id, $enabled );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'allow_save_failed' );
+		}
+		self::redirect( $result ? 'allow_updated' : 'allow_not_found' );
+	}
+
+	/**
 	 * Toggle global blocking.
 	 *
 	 * @return void
@@ -169,6 +225,18 @@ final class Aouwal_Admin {
 			'save_failed' => __( 'The rule could not be saved. Please try again.', 'aouwal-ip-blocker' ),
 		);
 
+		$notices = array_merge(
+			$notices,
+			array(
+				'allow_added' => __( 'Allowlist entry added.', 'aouwal-ip-blocker' ),
+				'allow_deleted' => __( 'Allowlist entry deleted.', 'aouwal-ip-blocker' ),
+				'allow_updated' => __( 'Allowlist entry updated.', 'aouwal-ip-blocker' ),
+				'allow_invalid' => __( 'Enter a valid IP address or CIDR network for the allowlist.', 'aouwal-ip-blocker' ),
+				'allow_duplicate' => __( 'That allowlist entry already exists.', 'aouwal-ip-blocker' ),
+				'allow_not_found' => __( 'The requested allowlist entry could not be found.', 'aouwal-ip-blocker' ),
+				'allow_save_failed' => __( 'The allowlist entry could not be saved. Please try again.', 'aouwal-ip-blocker' ),
+			)
+		);
 		$notice_key = isset( $_GET['aouwal_ip_notice'] ) ? sanitize_key( wp_unslash( $_GET['aouwal_ip_notice'] ) ) : '';
 		?>
 		<div class="wrap">
@@ -267,7 +335,77 @@ final class Aouwal_Admin {
 				</table>
 			<?php endif; ?>
 
-			<p class="description"><?php esc_html_e( 'A matching request receives HTTP 403 Forbidden. Requests for static files served directly by the web server are not processed by WordPress and cannot be blocked by this plugin.', 'aouwal-ip-blocker' ); ?></p>
+			<hr>
+
+			<h2><?php esc_html_e( 'Allowlisted IP addresses and networks', 'aouwal-ip-blocker' ); ?></h2>
+			<p><?php esc_html_e( 'Allowlist entries take precedence over blocking rules. Matching visitors are allowed through even if their IP also matches a block rule.', 'aouwal-ip-blocker' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="aouwal_ip_blocker_add_allowlist">
+				<?php wp_nonce_field( 'aouwal_ip_blocker_add_allowlist' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="aouwal-allowlist-type"><?php esc_html_e( 'Entry type', 'aouwal-ip-blocker' ); ?></label></th>
+						<td>
+							<select name="allowlist_type" id="aouwal-allowlist-type">
+								<option value="single"><?php esc_html_e( 'Single IP address', 'aouwal-ip-blocker' ); ?></option>
+								<option value="cidr"><?php esc_html_e( 'CIDR network', 'aouwal-ip-blocker' ); ?></option>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="aouwal-allowlist-value"><?php esc_html_e( 'IP address or CIDR', 'aouwal-ip-blocker' ); ?></label></th>
+						<td><input name="allowlist_value" id="aouwal-allowlist-value" type="text" class="regular-text" required placeholder="203.0.113.25 or 2001:db8::/32"></td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Add allowlist entry', 'aouwal-ip-blocker' ) ); ?>
+			</form>
+
+			<?php if ( empty( $settings['allowlist'] ) ) : ?>
+				<p><?php esc_html_e( 'No allowlist entries have been added.', 'aouwal-ip-blocker' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Address / Network', 'aouwal-ip-blocker' ); ?></th>
+							<th><?php esc_html_e( 'Type', 'aouwal-ip-blocker' ); ?></th>
+							<th><?php esc_html_e( 'Status', 'aouwal-ip-blocker' ); ?></th>
+							<th><?php esc_html_e( 'Actions', 'aouwal-ip-blocker' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $settings['allowlist'] as $rule ) : ?>
+							<?php
+							if ( empty( $rule['id'] ) || empty( $rule['value'] ) || empty( $rule['type'] ) ) {
+								continue;
+							}
+							$is_enabled = ! empty( $rule['enabled'] );
+							?>
+							<tr>
+								<td><code><?php echo esc_html( $rule['value'] ); ?></code></td>
+								<td><?php echo 'cidr' === $rule['type'] ? esc_html__( 'CIDR network', 'aouwal-ip-blocker' ) : esc_html__( 'Single IP', 'aouwal-ip-blocker' ); ?></td>
+								<td><?php echo $is_enabled ? esc_html__( 'Enabled', 'aouwal-ip-blocker' ) : esc_html__( 'Disabled', 'aouwal-ip-blocker' ); ?></td>
+								<td>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+										<input type="hidden" name="action" value="aouwal_ip_blocker_toggle_allowlist">
+										<input type="hidden" name="rule_id" value="<?php echo esc_attr( $rule['id'] ); ?>">
+										<input type="hidden" name="enabled" value="<?php echo $is_enabled ? '0' : '1'; ?>">
+										<?php wp_nonce_field( 'aouwal_ip_blocker_toggle_allowlist' ); ?>
+										<button type="submit" class="button button-small"><?php echo $is_enabled ? esc_html__( 'Disable', 'aouwal-ip-blocker' ) : esc_html__( 'Enable', 'aouwal-ip-blocker' ); ?></button>
+									</form>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+										<input type="hidden" name="action" value="aouwal_ip_blocker_delete_allowlist">
+										<input type="hidden" name="rule_id" value="<?php echo esc_attr( $rule['id'] ); ?>">
+										<?php wp_nonce_field( 'aouwal_ip_blocker_delete_allowlist' ); ?>
+										<button type="submit" class="button button-small" onclick="return confirm('<?php echo esc_js( __( 'Delete this allowlist entry?', 'aouwal-ip-blocker' ) ); ?>')"><?php esc_html_e( 'Delete', 'aouwal-ip-blocker' ); ?></button>
+									</form>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
+			<p class="description"><?php esc_html_e( 'A matching block rule returns HTTP 403 Forbidden. Requests for static files served directly by the web server are not processed by WordPress and cannot be blocked by this plugin.', 'aouwal-ip-blocker' ); ?></p>
 		</div>
 		<?php
 	}
