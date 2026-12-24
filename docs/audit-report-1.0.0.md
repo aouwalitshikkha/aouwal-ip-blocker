@@ -44,7 +44,7 @@
 - [ ] Test on real WordPress 6.x installations.
 - [ ] Verify frontend, wp-admin, wp-login, REST API and admin-ajax blocking behavior.
 - [ ] Verify a blocked administrator can recover using the documented bypass or plugin deactivation.
-- [ ] Test trusted proxy configuration with a controlled proxy; verify forged headers from direct clients are ignored.
+- [ ] Test trusted proxy configuration with a controlled proxy; unit coverage now checks trusted proxy IP/CIDR matching and rejection of untrusted/invalid headers, but a real proxy integration test remains required.
 - [ ] Test activation, deactivation, upgrade and uninstall with both data-preservation modes.
 - [ ] Test multisite behavior or explicitly document whether multisite is unsupported.
 - [ ] Run WordPress Coding Standards / Plugin Check before public distribution.
