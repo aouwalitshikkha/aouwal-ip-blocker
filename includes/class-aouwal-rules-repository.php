@@ -186,11 +186,15 @@ final class Aouwal_Rules_Repository {
 		}
 		unset( $rule );
 
-		if ( $found ) {
-			return self::save_settings( $settings );
+		if ( ! $found ) {
+			return false;
 		}
 
-		return false;
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The blocking rule could not be updated. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+
+		return true;
 	}
 
 	/**
