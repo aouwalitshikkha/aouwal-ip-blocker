@@ -46,7 +46,7 @@ final class Aouwal_Admin {
 	 */
 	private static function authorize() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You are not allowed to manage IP blocking rules.', 'aouwal-ip-blocker' ), 403 );
+			wp_die( esc_html__( 'You are not allowed to manage IP blocking rules.', 'aouwal-ip-blocker' ), '', array( 'response' => 403 ) );
 		}
 	}
 
@@ -152,7 +152,7 @@ final class Aouwal_Admin {
 			'deleted'   => __( 'IP blocking rule deleted.', 'aouwal-ip-blocker' ),
 			'updated'   => __( 'Settings updated.', 'aouwal-ip-blocker' ),
 			'invalid'   => __( 'Enter a valid IP address or CIDR network.', 'aouwal-ip-blocker' ),
-			'duplicate' => __( 'That rule already exists or the submitted rule is invalid.', 'aouwal-ip-blocker' ),
+			'duplicate' => __( 'That rule already exists.', 'aouwal-ip-blocker' ),
 			'not_found' => __( 'The requested rule could not be found.', 'aouwal-ip-blocker' ),
 		);
 
