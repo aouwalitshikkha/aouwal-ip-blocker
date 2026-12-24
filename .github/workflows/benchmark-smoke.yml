@@ -36,7 +36,7 @@ jobs:
       - name: Run benchmark smoke test
         run: php tools/benchmark-cidr-matcher.php --iterations=1 > benchmark-output.json
 
-      - name: Validate benchmark JSON and scenarios
+      - name: Validate benchmark JSON and matching correctness
         run: |
           php -r '
           $data = json_decode(file_get_contents("benchmark-output.json"), true);
@@ -50,19 +50,31 @@ jobs:
               fwrite(STDERR, "Benchmark scenario list is incomplete or out of order.\n");
               exit(1);
           }
-          foreach (array("hit_at_last_rule", "full_scan_miss") as $case) {
-              foreach ($data["scenarios"] as $scenario) {
-                  if (!isset($scenario[$case]["comparisons"]) || $scenario[$case]["comparisons"] <= 0) {
-                      fwrite(STDERR, "Missing comparison data for " . $case . ".\n");
-                      exit(1);
-                  }
+          foreach ($data["scenarios"] as $scenario) {
+              $count = (int) $scenario["rule_count"];
+              $hit = $scenario["hit_at_last_rule"];
+              $miss = $scenario["full_scan_miss"];
+              if ($hit["comparisons"] !== $count || $hit["matches"] !== 1) {
+                  fwrite(STDERR, "Hit-at-last-rule scenario returned unexpected results.\n");
+                  exit(1);
               }
-          }
-          foreach (array("ipv4_hit", "ipv4_miss", "ipv6_hit", "ipv6_miss") as $case) {
-              if (!isset($data["microbenchmarks"][$case]["operations_per_second"])) {
-                  fwrite(STDERR, "Missing microbenchmark result for " . $case . ".\n");
+              if ($miss["comparisons"] !== $count || $miss["matches"] !== 0) {
+                  fwrite(STDERR, "Full-scan miss scenario returned unexpected results.\n");
                   exit(1);
               }
           }
-          echo "Benchmark JSON and all expected scenarios are valid.\n";
+          $micro = $data["microbenchmarks"] ?? array();
+          foreach (array("ipv4_hit", "ipv6_hit") as $case) {
+              if (!isset($micro[$case]["matches"]) || $micro[$case]["matches"] !== 10000) {
+                  fwrite(STDERR, "Expected every " . $case . " microbenchmark call to match.\n");
+                  exit(1);
+              }
+          }
+          foreach (array("ipv4_miss", "ipv6_miss") as $case) {
+              if (!isset($micro[$case]["matches"]) || $micro[$case]["matches"] !== 0) {
+                  fwrite(STDERR, "Expected no " . $case . " microbenchmark call to match.\n");
+                  exit(1);
+              }
+          }
+          echo "Benchmark JSON, scenarios, and matching results are valid.\n";
           '
