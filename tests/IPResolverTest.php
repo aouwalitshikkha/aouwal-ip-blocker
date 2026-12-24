@@ -1,0 +1,30 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+final class Aouwal_IP_Resolver_Test extends TestCase {
+
+	protected function tearDown(): void {
+		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_CF_CONNECTING_IP'] );
+	}
+
+	public function test_uses_remote_addr_by_default() {
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.44';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.20';
+
+		$this->assertSame( '192.0.2.44', Aouwal_IP_Resolver::get_client_ip() );
+	}
+
+	public function test_rejects_invalid_remote_addr() {
+		$_SERVER['REMOTE_ADDR'] = 'not-an-ip';
+
+		$this->assertFalse( Aouwal_IP_Resolver::get_client_ip() );
+	}
+
+	public function test_does_not_use_cloudflare_header_without_trusted_proxy_configuration() {
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.44';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.20';
+
+		$this->assertSame( '192.0.2.44', Aouwal_IP_Resolver::get_client_ip() );
+	}
+}
