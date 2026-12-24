@@ -42,6 +42,10 @@ final class Aouwal_Request_Handler {
 			return;
 		}
 
+		if ( self::is_allowlisted( $client_ip, $settings ) ) {
+			return;
+		}
+
 		foreach ( $settings['rules'] as $rule ) {
 			// Defensively ignore malformed option data instead of risking a PHP warning or fatal error.
 			if ( ! is_array( $rule ) || empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
@@ -61,6 +65,34 @@ final class Aouwal_Request_Handler {
 				self::forbidden();
 			}
 		}
+	}
+
+	/**
+	 * Check whether the client matches an enabled allowlist entry.
+	 *
+	 * @param string $client_ip Resolved client IP.
+	 * @param array  $settings  Plugin settings.
+	 * @return bool
+	 */
+	public static function is_allowlisted( $client_ip, $settings ) {
+		if ( ! is_array( $settings ) || empty( $settings['allowlist'] ) || ! is_array( $settings['allowlist'] ) ) {
+			return false;
+		}
+
+		foreach ( $settings['allowlist'] as $rule ) {
+			if ( ! is_array( $rule ) || empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
+				continue;
+			}
+			if ( 'single' === $rule['type'] ) {
+				$rule_ip = Aouwal_IP_Validator::normalize_ip( $rule['value'] );
+				if ( false !== $rule_ip && hash_equals( $rule_ip, $client_ip ) ) {
+					return true;
+				}
+			} elseif ( 'cidr' === $rule['type'] && Aouwal_CIDR_Matcher::matches( $client_ip, $rule['value'] ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
