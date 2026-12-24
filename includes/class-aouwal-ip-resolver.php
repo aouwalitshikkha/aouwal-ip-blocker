@@ -1,0 +1,67 @@
+<?php
+/**
+ * Resolve the connecting client IP without trusting arbitrary headers.
+ *
+ * @package Aouwal_IP_Blocker
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Aouwal_IP_Resolver {
+
+	/**
+	 * Return the client address.
+	 *
+	 * By default only REMOTE_ADDR is trusted. A site owner may define
+	 * AOUWAL_IP_BLOCKER_TRUSTED_PROXIES as an array of proxy IPs/CIDRs.
+	 * CF-Connecting-IP is read only when REMOTE_ADDR matches that list.
+	 *
+	 * @return string|false
+	 */
+	public static function get_client_ip() {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? Aouwal_IP_Validator::normalize_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : false;
+
+		if ( false === $remote ) {
+			return false;
+		}
+
+		if ( ! defined( 'AOUWAL_IP_BLOCKER_TRUSTED_PROXIES' ) || ! is_array( AOUWAL_IP_BLOCKER_TRUSTED_PROXIES ) ) {
+			return $remote;
+		}
+
+		$trusted = false;
+		foreach ( AOUWAL_IP_BLOCKER_TRUSTED_PROXIES as $proxy_rule ) {
+			if ( ! is_string( $proxy_rule ) ) {
+				continue;
+			}
+
+			$proxy_ip = Aouwal_IP_Validator::normalize_ip( $proxy_rule );
+			if ( false !== $proxy_ip && hash_equals( $proxy_ip, $remote ) ) {
+				$trusted = true;
+				break;
+			}
+
+			$proxy_cidr = Aouwal_IP_Validator::normalize_cidr( $proxy_rule );
+			if ( false !== $proxy_cidr && Aouwal_CIDR_Matcher::matches( $remote, $proxy_cidr ) ) {
+				$trusted = true;
+				break;
+			}
+		}
+
+		if ( ! $trusted ) {
+			return $remote;
+		}
+
+		// Cloudflare's header is accepted only from an explicitly trusted proxy.
+		if ( isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+			$cloudflare_ip = Aouwal_IP_Validator::normalize_ip( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
+			if ( false !== $cloudflare_ip ) {
+				return $cloudflare_ip;
+			}
+		}
+
+		return $remote;
+	}
+}
