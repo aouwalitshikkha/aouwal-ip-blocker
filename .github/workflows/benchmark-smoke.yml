@@ -1,0 +1,68 @@
+name: Performance Benchmark Smoke Test
+
+on:
+  pull_request:
+    paths:
+      - 'tools/benchmark-cidr-matcher.php'
+      - 'includes/class-aouwal-ip-validator.php'
+      - 'includes/class-aouwal-cidr-matcher.php'
+      - '.github/workflows/benchmark-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark-smoke:
+    name: Benchmark smoke test (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Check benchmark syntax
+        run: php -l tools/benchmark-cidr-matcher.php
+
+      - name: Run benchmark smoke test
+        run: php tools/benchmark-cidr-matcher.php --iterations=1 > benchmark-output.json
+
+      - name: Validate benchmark JSON and scenarios
+        run: |
+          php -r '
+          $data = json_decode(file_get_contents("benchmark-output.json"), true);
+          if (!is_array($data) || JSON_ERROR_NONE !== json_last_error()) {
+              fwrite(STDERR, "Benchmark output is not valid JSON.\n");
+              exit(1);
+          }
+          $expected = array(100, 1000, 10000, 50000);
+          $actual = array_column($data["scenarios"] ?? array(), "rule_count");
+          if ($expected !== $actual) {
+              fwrite(STDERR, "Benchmark scenario list is incomplete or out of order.\n");
+              exit(1);
+          }
+          foreach (array("hit_at_last_rule", "full_scan_miss") as $case) {
+              foreach ($data["scenarios"] as $scenario) {
+                  if (!isset($scenario[$case]["comparisons"]) || $scenario[$case]["comparisons"] <= 0) {
+                      fwrite(STDERR, "Missing comparison data for " . $case . ".\n");
+                      exit(1);
+                  }
+              }
+          }
+          foreach (array("ipv4_hit", "ipv4_miss", "ipv6_hit", "ipv6_miss") as $case) {
+              if (!isset($data["microbenchmarks"][$case]["operations_per_second"])) {
+                  fwrite(STDERR, "Missing microbenchmark result for " . $case . ".\n");
+                  exit(1);
+              }
+          }
+          echo "Benchmark JSON and all expected scenarios are valid.\n";
+          '
