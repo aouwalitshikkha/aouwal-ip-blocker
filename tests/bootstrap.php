@@ -8,6 +8,10 @@ if ( ! defined( 'AOUWAL_IP_BLOCKER_VERSION' ) ) {
 	define( 'AOUWAL_IP_BLOCKER_VERSION', '1.0.0-test' );
 }
 
+if ( ! defined( 'AOUWAL_IP_BLOCKER_TRUSTED_PROXIES' ) ) {
+	define( 'AOUWAL_IP_BLOCKER_TRUSTED_PROXIES', array( '192.0.2.10', '2001:db8:ffff::/48' ) );
+}
+
 $GLOBALS['aouwal_test_options'] = array();
 $GLOBALS['aouwal_test_fail_option_writes'] = false;
 
