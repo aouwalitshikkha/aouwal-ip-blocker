@@ -68,4 +68,26 @@ final class Aouwal_Rules_Repository_Test extends TestCase {
 		$this->assertTrue( Aouwal_Rules_Repository::delete_rule( $rule_id ) );
 		$this->assertCount( 0, Aouwal_Rules_Repository::get_settings()['rules'] );
 	}
+	public function test_failed_rule_toggle_is_reported() {
+		Aouwal_Rules_Repository::add_rule( 'single', '192.0.2.25' );
+		$rule_id = Aouwal_Rules_Repository::get_settings()['rules'][0]['id'];
+		$GLOBALS['aouwal_test_fail_option_writes'] = true;
+
+		$result = Aouwal_Rules_Repository::set_rule_enabled( $rule_id, false );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'save_failed', $result->get_error_code() );
+	}
+
+	public function test_failed_rule_delete_is_reported() {
+		Aouwal_Rules_Repository::add_rule( 'single', '192.0.2.25' );
+		$rule_id = Aouwal_Rules_Repository::get_settings()['rules'][0]['id'];
+		$GLOBALS['aouwal_test_fail_option_writes'] = true;
+
+		$result = Aouwal_Rules_Repository::delete_rule( $rule_id );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'save_failed', $result->get_error_code() );
+	}
+
 }
