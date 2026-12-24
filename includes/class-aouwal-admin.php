@@ -169,6 +169,7 @@ final class Aouwal_Admin {
 			'save_failed' => __( 'The rule could not be saved. Please try again.', 'aouwal-ip-blocker' ),
 		);
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice display parameter; state-changing handlers verify their own nonces.
 		$notice_key = isset( $_GET['aouwal_ip_notice'] ) ? sanitize_key( wp_unslash( $_GET['aouwal_ip_notice'] ) ) : '';
 		?>
 		<div class="wrap">
