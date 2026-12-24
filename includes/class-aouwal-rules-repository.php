@@ -144,7 +144,7 @@ final class Aouwal_Rules_Repository {
 	 * Delete a rule by ID.
 	 *
 	 * @param string $rule_id Rule ID.
-	 * @return bool
+	 * @return true|false|WP_Error
 	 */
 	public static function delete_rule( $rule_id ) {
 		$settings = self::get_settings();
@@ -163,7 +163,11 @@ final class Aouwal_Rules_Repository {
 			return false;
 		}
 
-		return self::save_settings( $settings );
+		if ( ! self::save_settings( $settings ) ) {
+			return new WP_Error( 'save_failed', __( 'The blocking rule could not be deleted. Please try again.', 'aouwal-ip-blocker' ) );
+		}
+
+		return true;
 	}
 
 	/**
@@ -171,7 +175,7 @@ final class Aouwal_Rules_Repository {
 	 *
 	 * @param string  $rule_id Rule ID.
 	 * @param boolean $enabled New state.
-	 * @return bool
+	 * @return true|false|WP_Error
 	 */
 	public static function set_rule_enabled( $rule_id, $enabled ) {
 		$settings = self::get_settings();
