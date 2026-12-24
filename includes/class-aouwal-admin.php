@@ -244,7 +244,7 @@ final class Aouwal_Admin {
 			<p><?php esc_html_e( 'Block individual IP addresses and CIDR networks from accessing this WordPress website.', 'aouwal-ip-blocker' ); ?></p>
 
 			<?php if ( isset( $notices[ $notice_key ] ) ) : ?>
-				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
+				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
 					<p><?php echo esc_html( $notices[ $notice_key ] ); ?></p>
 				</div>
 			<?php endif; ?>
