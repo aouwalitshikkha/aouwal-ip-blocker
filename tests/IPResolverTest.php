@@ -27,4 +27,25 @@ final class Aouwal_IP_Resolver_Test extends TestCase {
 
 		$this->assertSame( '192.0.2.44', Aouwal_IP_Resolver::get_client_ip() );
 	}
+	public function test_uses_cloudflare_header_from_trusted_proxy() {
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.10';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.20';
+
+		$this->assertSame( '198.51.100.20', Aouwal_IP_Resolver::get_client_ip() );
+	}
+
+	public function test_uses_cloudflare_header_from_trusted_ipv6_proxy_cidr() {
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:ffff::5';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = '2001:db8:abcd::10';
+
+		$this->assertSame( '2001:db8:abcd::10', Aouwal_IP_Resolver::get_client_ip() );
+	}
+
+	public function test_ignores_invalid_cloudflare_header_from_trusted_proxy() {
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.10';
+		$_SERVER['HTTP_CF_CONNECTING_IP'] = 'spoofed-value';
+
+		$this->assertSame( '192.0.2.10', Aouwal_IP_Resolver::get_client_ip() );
+	}
+
 }
