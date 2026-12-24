@@ -71,7 +71,7 @@ final class Aouwal_IP_Blocker {
 			return;
 		}
 
-		Aouwal_Request_Handler::init();
+		Aouwal_Request_Handler::check_request();
 
 		if ( is_admin() ) {
 			Aouwal_Admin::init();
