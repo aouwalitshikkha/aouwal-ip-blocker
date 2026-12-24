@@ -21,7 +21,10 @@ final class Aouwal_IP_Resolver {
 	 * @return string|false
 	 */
 	public static function get_client_ip() {
-		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? Aouwal_IP_Validator::normalize_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : false;
+		$remote_address = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+		$remote         = Aouwal_IP_Validator::normalize_ip( $remote_address );
 
 		if ( false === $remote ) {
 			return false;
@@ -55,8 +58,12 @@ final class Aouwal_IP_Resolver {
 		}
 
 		// Cloudflare's header is accepted only from an explicitly trusted proxy.
-		if ( isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-			$cloudflare_ip = Aouwal_IP_Validator::normalize_ip( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
+		$cloudflare_header = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) && is_string( $_SERVER['HTTP_CF_CONNECTING_IP'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) )
+			: '';
+
+		if ( '' !== $cloudflare_header ) {
+			$cloudflare_ip = Aouwal_IP_Validator::normalize_ip( $cloudflare_header );
 			if ( false !== $cloudflare_ip ) {
 				return $cloudflare_ip;
 			}
