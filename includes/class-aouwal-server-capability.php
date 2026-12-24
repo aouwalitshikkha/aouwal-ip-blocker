@@ -22,7 +22,7 @@ final class Aouwal_Server_Capability {
 	public static function detect_server( $server_software = null ) {
 		if ( null === $server_software ) {
 			$server_software = isset( $_SERVER['SERVER_SOFTWARE'] ) && is_string( $_SERVER['SERVER_SOFTWARE'] )
-				? $_SERVER['SERVER_SOFTWARE']
+				? sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) )
 				: '';
 		}
 
@@ -147,7 +147,7 @@ final class Aouwal_Server_Capability {
 
 		if ( $file_exists ) {
 			$readable = is_readable( $htaccess_path );
-			$writable = is_writable( $htaccess_path );
+			$writable = wp_is_writable( $htaccess_path );
 
 			if ( ! $readable || ! $writable ) {
 				return self::path_result(
@@ -165,7 +165,7 @@ final class Aouwal_Server_Capability {
 			}
 		} else {
 			$readable = is_readable( $real_root );
-			$writable = is_writable( $real_root );
+			$writable = wp_is_writable( $real_root );
 
 			if ( ! $readable || ! $writable ) {
 				return self::path_result(
