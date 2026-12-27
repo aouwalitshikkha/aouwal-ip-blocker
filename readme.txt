@@ -19,6 +19,7 @@ Features:
 * Block IPv4 or IPv6 CIDR networks.
 * Enable or disable individual rules.
 * Enable or disable blocking globally.
+* Allowlist individual IPv4/IPv6 addresses and CIDR networks.
 * Return HTTP 403 Forbidden for matching requests.
 * Show a read-only server integration status summary in the admin.
 * No custom database tables.
@@ -49,7 +50,9 @@ IPv6 CIDR example:
 
 These examples use documentation-only address ranges. Replace them with the addresses you intend to manage.
 
-A matching request receives an HTTP 403 Forbidden response.
+A matching request receives an HTTP 403 Forbidden response unless its IP matches an enabled allowlist entry. Allowlist entries always take precedence over block rules.
+
+To allow a trusted address, add it under the Allowlisted IP addresses and networks section in Settings > IP Blocker. Allowlist entries support individual IPv4/IPv6 addresses and CIDR networks and can be enabled, disabled, or deleted.
 
 == Proxy and Cloudflare configuration ==
 
@@ -89,4 +92,5 @@ The plugin does not send data to external services and does not maintain visitor
 * Initial release.
 * Single IPv4 and IPv6 blocking.
 * IPv4 and IPv6 CIDR blocking.
+* IPv4, IPv6, and CIDR allowlist.
 * WordPress admin interface and HTTP 403 response.
