@@ -126,3 +126,5 @@ require_once dirname( __DIR__ ) . '/includes/class-aouwal-rules-repository.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-ip-resolver.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-capability.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-status.php';
+require_once dirname( __DIR__ ) . '/includes/class-aouwal-managed-section.php';
+require_once dirname( __DIR__ ) . '/includes/class-aouwal-apache-rules-generator.php';

@@ -20,6 +20,8 @@ define( 'AOUWAL_IP_BLOCKER_DIR', plugin_dir_path( __FILE__ ) );
 
 require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-ip-validator.php';
 require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-cidr-matcher.php';
+require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-managed-section.php';
+require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-apache-rules-generator.php';
 require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-ip-resolver.php';
 require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-server-capability.php';
 require_once AOUWAL_IP_BLOCKER_DIR . 'includes/class-aouwal-server-status.php';
