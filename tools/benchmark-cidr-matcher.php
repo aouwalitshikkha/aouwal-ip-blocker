@@ -71,7 +71,7 @@ function aouwal_benchmark_scan( $rules, $candidate, $iterations ) {
 
 		foreach ( $rules as $rule ) {
 			$comparisons++;
-			if ( Aouwal_CIDR_Matcher::matches( $candidate, $rule ) ) {
+			if ( Aouwal_IP_Blocker_CIDR_Matcher::matches( $candidate, $rule ) ) {
 				$matches++;
 				$matched = true;
 				break;
@@ -107,7 +107,7 @@ function aouwal_benchmark_micro( $ip, $cidr, $iterations ) {
 	$matches = 0;
 
 	for ( $i = 0; $i < $iterations; $i++ ) {
-		if ( Aouwal_CIDR_Matcher::matches( $ip, $cidr ) ) {
+		if ( Aouwal_IP_Blocker_CIDR_Matcher::matches( $ip, $cidr ) ) {
 			$matches++;
 		}
 	}
@@ -124,8 +124,8 @@ function aouwal_benchmark_micro( $ip, $cidr, $iterations ) {
 }
 
 // Warm up the matcher before collecting measurements.
-Aouwal_CIDR_Matcher::matches( '198.18.0.1', '198.18.0.0/24' );
-Aouwal_CIDR_Matcher::matches( '2001:db8::1', '2001:db8::/32' );
+Aouwal_IP_Blocker_CIDR_Matcher::matches( '198.18.0.1', '198.18.0.0/24' );
+Aouwal_IP_Blocker_CIDR_Matcher::matches( '2001:db8::1', '2001:db8::/32' );
 
 $results = array(
 	'benchmark' => 'aouwal-ip-blocker-cidr-baseline',
