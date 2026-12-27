@@ -91,6 +91,12 @@ if ( ! function_exists( 'wp_is_writable' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_delete_file' ) ) {
+	function wp_delete_file( $file ) {
+		return @unlink( $file );
+	}
+}
+
 if ( ! function_exists( '__' ) ) {
 	function __( $text, $domain = 'default' ) {
 		return $text;
@@ -128,4 +134,5 @@ require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-capability.php'
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-status.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-managed-section.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-apache-rules-generator.php';
+require_once dirname( __DIR__ ) . '/includes/class-aouwal-htaccess-manager.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-request-handler.php';
