@@ -268,6 +268,10 @@ final class Aouwal_IP_Blocker_Admin {
 				</table>
 			<?php endif; ?>
 
+			<hr>
+
+			<?php echo wp_kses_post( Aouwal_IP_Blocker_Server_Status::render( Aouwal_IP_Blocker_Server_Capability::inspect() ) ); ?>
+
 			<p class="description"><?php esc_html_e( 'A matching request receives HTTP 403 Forbidden. Requests for static files served directly by the web server are not processed by WordPress and cannot be blocked by this plugin.', 'aouwal-ip-blocker' ); ?></p>
 		</div>
 		<?php

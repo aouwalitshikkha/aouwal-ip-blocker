@@ -97,6 +97,18 @@ if ( ! function_exists( '__' ) ) {
 	}
 }
 
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $text ) {
+		return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'esc_html__' ) ) {
+	function esc_html__( $text, $domain = 'default' ) {
+		return esc_html( $text );
+	}
+}
+
 if ( ! function_exists( 'wp_generate_uuid4' ) ) {
 	function wp_generate_uuid4() {
 		return uniqid( 'aouwal-', true );
@@ -113,3 +125,4 @@ require_once dirname( __DIR__ ) . '/includes/class-aouwal-cidr-matcher.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-rules-repository.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-ip-resolver.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-capability.php';
+require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-status.php';
