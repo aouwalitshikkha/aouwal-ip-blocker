@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_Rules_Repository {
+final class Aouwal_IP_Blocker_Rules_Repository {
 
 	const OPTION_NAME = 'aouwal_ip_blocker_settings';
 
@@ -60,9 +60,9 @@ final class Aouwal_Rules_Repository {
 			}
 
 			if ( 'single' === $rule['type'] ) {
-				$value = Aouwal_IP_Validator::normalize_ip( $rule['value'] );
+				$value = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $rule['value'] );
 			} elseif ( 'cidr' === $rule['type'] ) {
-				$value = Aouwal_IP_Validator::normalize_cidr( $rule['value'] );
+				$value = Aouwal_IP_Blocker_IP_Validator::normalize_cidr( $rule['value'] );
 			} else {
 				continue;
 			}
@@ -107,9 +107,9 @@ final class Aouwal_Rules_Repository {
 	 */
 	public static function add_rule( $type, $value ) {
 		if ( 'single' === $type ) {
-			$normalized = Aouwal_IP_Validator::normalize_ip( $value );
+			$normalized = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $value );
 		} elseif ( 'cidr' === $type ) {
-			$normalized = Aouwal_IP_Validator::normalize_cidr( $value );
+			$normalized = Aouwal_IP_Blocker_IP_Validator::normalize_cidr( $value );
 		} else {
 			return new WP_Error( 'invalid_type', __( 'Choose a valid rule type.', 'aouwal-ip-blocker' ) );
 		}

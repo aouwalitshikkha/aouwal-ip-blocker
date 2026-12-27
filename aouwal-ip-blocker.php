@@ -49,7 +49,7 @@ final class Aouwal_IP_Blocker {
 	 * @return void
 	 */
 	public static function activate() {
-		Aouwal_Rules_Repository::maybe_create_defaults();
+		Aouwal_IP_Blocker_Rules_Repository::maybe_create_defaults();
 	}
 
 	/**
@@ -71,10 +71,10 @@ final class Aouwal_IP_Blocker {
 			return;
 		}
 
-		Aouwal_Request_Handler::check_request();
+		Aouwal_IP_Blocker_Request_Handler::check_request();
 
 		if ( is_admin() ) {
-			Aouwal_Admin::init();
+			Aouwal_IP_Blocker_Admin::init();
 		}
 	}
 }

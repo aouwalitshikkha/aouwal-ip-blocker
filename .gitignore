@@ -3,3 +3,4 @@
 /.phpunit.cache/
 /coverage/
 *.log
+.phpunit.result.cache

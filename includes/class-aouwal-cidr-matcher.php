@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_CIDR_Matcher {
+final class Aouwal_IP_Blocker_CIDR_Matcher {
 
 	/**
 	 * Determine whether an IP address belongs to a CIDR network.
@@ -19,8 +19,8 @@ final class Aouwal_CIDR_Matcher {
 	 * @return bool
 	 */
 	public static function matches( $ip, $cidr ) {
-		$normalized_ip   = Aouwal_IP_Validator::normalize_ip( $ip );
-		$normalized_cidr = Aouwal_IP_Validator::normalize_cidr( $cidr );
+		$normalized_ip   = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $ip );
+		$normalized_cidr = Aouwal_IP_Blocker_IP_Validator::normalize_cidr( $cidr );
 
 		if ( false === $normalized_ip || false === $normalized_cidr ) {
 			return false;
@@ -39,7 +39,7 @@ final class Aouwal_CIDR_Matcher {
 		$prefix = (int) $prefix_text;
 
 		return hash_equals(
-			Aouwal_IP_Validator::mask_packed_address( $packed_ip, $prefix ),
+			Aouwal_IP_Blocker_IP_Validator::mask_packed_address( $packed_ip, $prefix ),
 			$packed_network
 		);
 	}
