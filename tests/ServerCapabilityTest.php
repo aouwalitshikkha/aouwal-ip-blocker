@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-final class Aouwal_Server_Capability_Test extends TestCase {
+final class Aouwal_IP_Blocker_Server_Capability_Test extends TestCase {
 
 	private $temporary_directories = array();
 
@@ -13,7 +13,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 	}
 
 	public function test_detects_apache() {
-		$result = Aouwal_Server_Capability::detect_server( 'Apache/2.4.58 (Ubuntu)' );
+		$result = Aouwal_IP_Blocker_Server_Capability::detect_server( 'Apache/2.4.58 (Ubuntu)' );
 
 		$this->assertSame( 'apache', $result['server'] );
 		$this->assertSame( 'high', $result['confidence'] );
@@ -21,25 +21,25 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 	}
 
 	public function test_detects_litespeed_before_apache_compatibility() {
-		$result = Aouwal_Server_Capability::detect_server( 'LiteSpeed' );
+		$result = Aouwal_IP_Blocker_Server_Capability::detect_server( 'LiteSpeed' );
 
 		$this->assertSame( 'litespeed', $result['server'] );
 	}
 
 	public function test_detects_openlitespeed() {
-		$result = Aouwal_Server_Capability::detect_server( 'OpenLiteSpeed' );
+		$result = Aouwal_IP_Blocker_Server_Capability::detect_server( 'OpenLiteSpeed' );
 
 		$this->assertSame( 'litespeed', $result['server'] );
 	}
 
 	public function test_detects_nginx() {
-		$result = Aouwal_Server_Capability::detect_server( 'nginx/1.24.0' );
+		$result = Aouwal_IP_Blocker_Server_Capability::detect_server( 'nginx/1.24.0' );
 
 		$this->assertSame( 'nginx', $result['server'] );
 	}
 
 	public function test_unknown_server_does_not_offer_htaccess_management() {
-		$result = Aouwal_Server_Capability::inspect( 'Caddy', $this->make_directory() );
+		$result = Aouwal_IP_Blocker_Server_Capability::inspect( 'Caddy', $this->make_directory() );
 
 		$this->assertSame( 'unknown', $result['server'] );
 		$this->assertSame( 'unsupported', $result['status'] );
@@ -48,7 +48,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 	}
 
 	public function test_nginx_does_not_offer_htaccess_management() {
-		$result = Aouwal_Server_Capability::inspect( 'nginx/1.24.0', $this->make_directory() );
+		$result = Aouwal_IP_Blocker_Server_Capability::inspect( 'nginx/1.24.0', $this->make_directory() );
 
 		$this->assertSame( 'nginx', $result['server'] );
 		$this->assertSame( 'unsupported', $result['status'] );
@@ -57,7 +57,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 
 	public function test_apache_with_writable_root_is_only_a_candidate_and_does_not_create_file() {
 		$root   = $this->make_directory();
-		$result = Aouwal_Server_Capability::inspect( 'Apache/2.4.58', $root );
+		$result = Aouwal_IP_Blocker_Server_Capability::inspect( 'Apache/2.4.58', $root );
 
 		$this->assertSame( 'candidate', $result['status'] );
 		$this->assertTrue( $result['management_candidate'] );
@@ -72,7 +72,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 		$body = "# existing rules\nRequire all granted\n";
 		file_put_contents( $path, $body );
 
-		$result = Aouwal_Server_Capability::inspect( 'Apache/2.4.58', $root );
+		$result = Aouwal_IP_Blocker_Server_Capability::inspect( 'Apache/2.4.58', $root );
 
 		$this->assertSame( 'candidate', $result['status'] );
 		$this->assertTrue( $result['file_exists'] );
@@ -90,7 +90,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 			$this->markTestSkipped( 'Symbolic links are not available in this environment.' );
 		}
 
-		$result = Aouwal_Server_Capability::inspect( 'Apache/2.4.58', $root );
+		$result = Aouwal_IP_Blocker_Server_Capability::inspect( 'Apache/2.4.58', $root );
 
 		$this->assertSame( 'unsafe', $result['status'] );
 		$this->assertTrue( $result['is_symlink'] );
@@ -104,7 +104,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 		$_SERVER['SERVER_SOFTWARE'] = 'Apache/2.4.58' . chr( 92 );
 
 		try {
-			$result = Aouwal_Server_Capability::detect_server();
+			$result = Aouwal_IP_Blocker_Server_Capability::detect_server();
 		} finally {
 			if ( $had_original ) {
 				$_SERVER['SERVER_SOFTWARE'] = $original;
@@ -118,7 +118,7 @@ final class Aouwal_Server_Capability_Test extends TestCase {
 	}
 
 	public function test_non_string_server_software_is_treated_as_unknown() {
-		$result = Aouwal_Server_Capability::detect_server( array( 'Apache/2.4' ) );
+		$result = Aouwal_IP_Blocker_Server_Capability::detect_server( array( 'Apache/2.4' ) );
 
 		$this->assertSame( 'unknown', $result['server'] );
 		$this->assertSame( 'none', $result['confidence'] );

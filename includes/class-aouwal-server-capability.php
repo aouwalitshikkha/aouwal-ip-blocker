@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_Server_Capability {
+final class Aouwal_IP_Blocker_Server_Capability {
 
 	/**
 	 * Detect the likely web server from SERVER_SOFTWARE.
