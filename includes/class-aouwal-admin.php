@@ -25,6 +25,9 @@ final class Aouwal_IP_Blocker_Admin {
 		add_action( 'admin_post_aouwal_ip_blocker_add_allowlist', array( __CLASS__, 'handle_add_allowlist' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_delete_allowlist', array( __CLASS__, 'handle_delete_allowlist' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_toggle_allowlist', array( __CLASS__, 'handle_toggle_allowlist' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_enable_server_integration', array( __CLASS__, 'handle_enable_server_integration' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_disable_server_integration', array( __CLASS__, 'handle_disable_server_integration' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_sync_server_integration', array( __CLASS__, 'handle_sync_server_integration' ) );
 	}
 
 	/**
@@ -60,7 +63,7 @@ final class Aouwal_IP_Blocker_Admin {
 	 * @return void
 	 */
 	private static function redirect( $notice ) {
-		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_added', 'allow_deleted', 'allow_updated', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed' );
+		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_added', 'allow_deleted', 'allow_updated', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enabled', 'server_enable_failed', 'server_disabled', 'server_disable_failed', 'server_synced', 'server_sync_failed', 'server_confirm_required' );
 		if ( ! in_array( $notice, $allowed, true ) ) {
 			$notice = 'updated';
 		}
@@ -207,6 +210,54 @@ final class Aouwal_IP_Blocker_Admin {
 	}
 
 	/**
+	 * Enable opt-in server integration after explicit confirmation.
+	 *
+	 * @return void
+	 */
+	public static function handle_enable_server_integration() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_enable_server_integration' );
+
+		$confirmed = isset( $_POST['confirm_server_integration'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['confirm_server_integration'] ) );
+
+		if ( ! $confirmed ) {
+			self::redirect( 'server_confirm_required' );
+		}
+
+		$result = Aouwal_IP_Blocker_Server_Sync::enable();
+
+		self::redirect( ! empty( $result['ok'] ) ? 'server_enabled' : 'server_enable_failed' );
+	}
+
+	/**
+	 * Disable server integration and remove only the managed section.
+	 *
+	 * @return void
+	 */
+	public static function handle_disable_server_integration() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_disable_server_integration' );
+
+		$result = Aouwal_IP_Blocker_Server_Sync::disable();
+
+		self::redirect( isset( $result['status'] ) && 'ok' === $result['status'] ? 'server_disabled' : 'server_disable_failed' );
+	}
+
+	/**
+	 * Manually synchronize server integration rules.
+	 *
+	 * @return void
+	 */
+	public static function handle_sync_server_integration() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_sync_server_integration' );
+
+		$result = Aouwal_IP_Blocker_Server_Sync::sync_rules();
+
+		self::redirect( isset( $result['status'] ) && 'ok' === $result['status'] ? 'server_synced' : 'server_sync_failed' );
+	}
+
+	/**
 	 * Render the settings screen.
 	 *
 	 * @return void
@@ -235,6 +286,13 @@ final class Aouwal_IP_Blocker_Admin {
 				'allow_duplicate' => __( 'That allowlist entry already exists.', 'aouwal-ip-blocker' ),
 				'allow_not_found' => __( 'The requested allowlist entry could not be found.', 'aouwal-ip-blocker' ),
 				'allow_save_failed' => __( 'The allowlist entry could not be saved. Please try again.', 'aouwal-ip-blocker' ),
+				'server_enabled' => __( 'Server integration enabled. The managed section was synchronized.', 'aouwal-ip-blocker' ),
+				'server_enable_failed' => __( 'Server integration could not be enabled. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'server_disabled' => __( 'Server integration disabled and managed rules removed where possible.', 'aouwal-ip-blocker' ),
+				'server_disable_failed' => __( 'Server integration was disabled, but the managed rules could not be removed automatically. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'server_synced' => __( 'Server integration synchronized.', 'aouwal-ip-blocker' ),
+				'server_sync_failed' => __( 'Server integration synchronization did not complete successfully. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'server_confirm_required' => __( 'Confirm the server integration warning before enabling.', 'aouwal-ip-blocker' ),
 			)
 		);
 
@@ -246,7 +304,7 @@ final class Aouwal_IP_Blocker_Admin {
 			<p><?php esc_html_e( 'Block individual IP addresses and CIDR networks from accessing this WordPress website.', 'aouwal-ip-blocker' ); ?></p>
 
 			<?php if ( isset( $notices[ $notice_key ] ) ) : ?>
-				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
+				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enable_failed', 'server_disable_failed', 'server_sync_failed', 'server_confirm_required' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
 					<p><?php echo esc_html( $notices[ $notice_key ] ); ?></p>
 				</div>
 			<?php endif; ?>
@@ -409,7 +467,40 @@ final class Aouwal_IP_Blocker_Admin {
 
 			<hr>
 
-			<?php echo wp_kses_post( Aouwal_IP_Blocker_Server_Status::render( Aouwal_IP_Blocker_Server_Capability::inspect() ) ); ?>
+			<?php
+			$server_capability = Aouwal_IP_Blocker_Server_Capability::inspect();
+			$server_sync_state = Aouwal_IP_Blocker_Server_Sync::get_state();
+			$server_gate       = Aouwal_IP_Blocker_Server_Sync::can_sync( $server_capability );
+			echo wp_kses_post( Aouwal_IP_Blocker_Server_Status::render( $server_capability, $server_sync_state ) );
+			?>
+			<div class="aouwal-ip-blocker-server-actions">
+				<?php if ( ! empty( $server_sync_state['enabled'] ) ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+						<input type="hidden" name="action" value="aouwal_ip_blocker_sync_server_integration">
+						<?php wp_nonce_field( 'aouwal_ip_blocker_sync_server_integration' ); ?>
+						<button type="submit" class="button"><?php esc_html_e( 'Synchronize now', 'aouwal-ip-blocker' ); ?></button>
+					</form>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+						<input type="hidden" name="action" value="aouwal_ip_blocker_disable_server_integration">
+						<?php wp_nonce_field( 'aouwal_ip_blocker_disable_server_integration' ); ?>
+						<button type="submit" class="button" onclick="return confirm('<?php echo esc_js( __( 'Disable server integration and remove the managed .htaccess rules?', 'aouwal-ip-blocker' ) ); ?>')"><?php esc_html_e( 'Disable integration and remove managed rules', 'aouwal-ip-blocker' ); ?></button>
+					</form>
+				<?php elseif ( ! empty( $server_gate['ok'] ) ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="aouwal_ip_blocker_enable_server_integration">
+						<?php wp_nonce_field( 'aouwal_ip_blocker_enable_server_integration' ); ?>
+						<p>
+							<label>
+								<input type="checkbox" name="confirm_server_integration" value="1" required>
+								<?php esc_html_e( 'I understand that PHP cannot verify Apache AllowOverride or authorization module support before writing. Enabling may cause HTTP 500 errors if unsupported, PHP blocking remains the fallback, and recovery means removing the plugin marker block from .htaccess through a file manager or FTP.', 'aouwal-ip-blocker' ); ?>
+							</label>
+						</p>
+						<button type="submit" class="button button-primary"><?php esc_html_e( 'Enable server integration', 'aouwal-ip-blocker' ); ?></button>
+					</form>
+				<?php else : ?>
+					<p class="description"><?php echo esc_html( $server_gate['reason'] ); ?></p>
+				<?php endif; ?>
+			</div>
 
 			<p class="description"><?php esc_html_e( 'A matching block rule returns HTTP 403 Forbidden. Requests for static files served directly by the web server are not processed by WordPress and cannot be blocked by this plugin.', 'aouwal-ip-blocker' ); ?></p>
 		</div>

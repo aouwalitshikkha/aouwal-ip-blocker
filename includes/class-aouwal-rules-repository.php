@@ -166,6 +166,8 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 			return new WP_Error( 'save_failed', __( 'The blocking rule could not be saved. Please try again.', 'aouwal-ip-blocker' ) );
 		}
 
+		self::sync_server_rules();
+
 		return true;
 	}
 
@@ -195,6 +197,8 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 		if ( ! self::save_settings( $settings ) ) {
 			return new WP_Error( 'save_failed', __( 'The blocking rule could not be deleted. Please try again.', 'aouwal-ip-blocker' ) );
 		}
+
+		self::sync_server_rules();
 
 		return true;
 	}
@@ -227,6 +231,8 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 			return new WP_Error( 'save_failed', __( 'The blocking rule could not be updated. Please try again.', 'aouwal-ip-blocker' ) );
 		}
 
+		self::sync_server_rules();
+
 		return true;
 	}
 
@@ -239,7 +245,28 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	public static function set_global_enabled( $enabled ) {
 		$settings = self::get_settings();
 		$settings['enabled'] = (bool) $enabled;
-		return self::save_settings( $settings );
+
+		if ( ! self::save_settings( $settings ) ) {
+			return false;
+		}
+
+		self::sync_server_rules();
+
+		return true;
+	}
+
+	/**
+	 * Synchronize server rules after a successful blocking-rule change.
+	 *
+	 * Does nothing unless the administrator opted into server integration.
+	 * Synchronization failures never roll back the saved rules.
+	 *
+	 * @return void
+	 */
+	private static function sync_server_rules() {
+		if ( class_exists( 'Aouwal_IP_Blocker_Server_Sync' ) ) {
+			Aouwal_IP_Blocker_Server_Sync::sync_rules();
+		}
 	}
 
 	/**
