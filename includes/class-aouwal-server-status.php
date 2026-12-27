@@ -18,10 +18,11 @@ final class Aouwal_IP_Blocker_Server_Status {
 	/**
 	 * Normalize a capability inspection result into display-safe rows.
 	 *
-	 * @param mixed $capability Result from Aouwal_IP_Blocker_Server_Capability::inspect().
+	 * @param mixed      $capability Result from Aouwal_IP_Blocker_Server_Capability::inspect().
+	 * @param array|null $sync_state Optional server integration sync state.
 	 * @return array
 	 */
-	public static function build( $capability ) {
+	public static function build( $capability, $sync_state = null ) {
 		$defaults = array(
 			'server'               => 'unknown',
 			'confidence'           => 'none',
@@ -67,6 +68,21 @@ final class Aouwal_IP_Blocker_Server_Status {
 		$enforcement = ! empty( $defaults['enforcement_verified'] );
 		$reason      = is_string( $defaults['reason'] ) ? $defaults['reason'] : '';
 
+		$sync_defaults = array(
+			'enabled'         => false,
+			'last_result'     => '',
+			'last_synced_at'  => 0,
+			'last_rule_count' => 0,
+			'last_error'      => '',
+		);
+		$sync          = is_array( $sync_state ) ? array_merge( $sync_defaults, $sync_state ) : $sync_defaults;
+
+		$integration_enabled = ! empty( $sync['enabled'] );
+		$last_result         = is_string( $sync['last_result'] ) ? $sync['last_result'] : '';
+		$last_synced_at      = (int) $sync['last_synced_at'];
+		$last_rule_count     = max( 0, (int) $sync['last_rule_count'] );
+		$last_error          = is_string( $sync['last_error'] ) ? $sync['last_error'] : '';
+
 		$server_label = self::server_labels()[ $server ];
 		$rows         = array();
 
@@ -84,6 +100,13 @@ final class Aouwal_IP_Blocker_Server_Status {
 		$rows['integration_supported'] = array(
 			'label' => __( 'Integration supported', 'aouwal-ip-blocker' ),
 			'value' => self::integration_supported_text( $server, $status ),
+		);
+
+		$rows['integration_state'] = array(
+			'label' => __( 'Server integration', 'aouwal-ip-blocker' ),
+			'value' => $integration_enabled
+				? __( 'Enabled (opt-in)', 'aouwal-ip-blocker' )
+				: __( 'Disabled (PHP blocking only)', 'aouwal-ip-blocker' ),
 		);
 
 		if ( 'unsupported' === $status ) {
@@ -129,7 +152,7 @@ final class Aouwal_IP_Blocker_Server_Status {
 
 		$rows['configuration_written'] = array(
 			'label' => __( 'Configuration written', 'aouwal-ip-blocker' ),
-			'value' => __( 'No - this plugin does not write or modify server configuration.', 'aouwal-ip-blocker' ),
+			'value' => self::configuration_written_text( $integration_enabled, $last_result, $last_rule_count ),
 		);
 
 		$rows['enforcement_verified'] = array(
@@ -139,6 +162,29 @@ final class Aouwal_IP_Blocker_Server_Status {
 				: __( 'No - PHP cannot confirm that server-level rules would be enforced.', 'aouwal-ip-blocker' ),
 		);
 
+		$rows['last_sync_result'] = array(
+			'label' => __( 'Last sync result', 'aouwal-ip-blocker' ),
+			'value' => self::last_result_text( $last_result ),
+		);
+
+		$rows['last_synced_at'] = array(
+			'label' => __( 'Last synchronized', 'aouwal-ip-blocker' ),
+			'value' => $last_synced_at > 0
+				/* translators: %s: UTC date and time. */
+				? sprintf( __( '%s UTC', 'aouwal-ip-blocker' ), gmdate( 'Y-m-d H:i:s', $last_synced_at ) )
+				: __( 'Never', 'aouwal-ip-blocker' ),
+		);
+
+		$rows['synced_rule_count'] = array(
+			'label' => __( 'Synchronized rules', 'aouwal-ip-blocker' ),
+			'value' => (string) $last_rule_count,
+		);
+
+		$rows['last_sync_error'] = array(
+			'label' => __( 'Last sync error', 'aouwal-ip-blocker' ),
+			'value' => '' !== $last_error ? $last_error : __( 'None', 'aouwal-ip-blocker' ),
+		);
+
 		return array(
 			'rows'   => $rows,
 			'reason' => $reason,
@@ -146,16 +192,64 @@ final class Aouwal_IP_Blocker_Server_Status {
 	}
 
 	/**
-	 * Render the read-only status section as escaped HTML.
+	 * Describe the Configuration written state.
 	 *
-	 * @param mixed $capability Result from Aouwal_IP_Blocker_Server_Capability::inspect().
+	 * @param bool   $enabled         Whether integration is enabled.
+	 * @param string $last_result     Last sync result key.
+	 * @param int    $rule_count      Synchronized rule count.
 	 * @return string
 	 */
-	public static function render( $capability ) {
-		$status = self::build( $capability );
+	private static function configuration_written_text( $enabled, $last_result, $rule_count ) {
+		if ( ! $enabled ) {
+			return __( 'No - server integration is disabled.', 'aouwal-ip-blocker' );
+		}
+
+		if ( '' === $last_result ) {
+			return __( 'No - not synchronized yet.', 'aouwal-ip-blocker' );
+		}
+
+		if ( 'ok' === $last_result ) {
+			return $rule_count > 0
+				? __( 'Yes - managed section written; enforcement is not verified.', 'aouwal-ip-blocker' )
+				: __( 'No - no enabled rules; the managed section was removed.', 'aouwal-ip-blocker' );
+		}
+
+		return __( 'No - the last synchronization did not complete successfully.', 'aouwal-ip-blocker' );
+	}
+
+	/**
+	 * Describe the last sync result key.
+	 *
+	 * @param string $last_result Last sync result key.
+	 * @return string
+	 */
+	private static function last_result_text( $last_result ) {
+		if ( '' === $last_result ) {
+			return __( 'Never synchronized', 'aouwal-ip-blocker' );
+		}
+
+		$labels = array(
+			'ok'       => __( 'Success', 'aouwal-ip-blocker' ),
+			'refused'  => __( 'Refused', 'aouwal-ip-blocker' ),
+			'failed'   => __( 'Failed', 'aouwal-ip-blocker' ),
+			'disabled' => __( 'Disabled', 'aouwal-ip-blocker' ),
+		);
+
+		return isset( $labels[ $last_result ] ) ? $labels[ $last_result ] : __( 'Unknown', 'aouwal-ip-blocker' );
+	}
+
+	/**
+	 * Render the status section as escaped HTML.
+	 *
+	 * @param mixed      $capability Result from Aouwal_IP_Blocker_Server_Capability::inspect().
+	 * @param array|null $sync_state Optional server integration sync state.
+	 * @return string
+	 */
+	public static function render( $capability, $sync_state = null ) {
+		$status = self::build( $capability, $sync_state );
 		$html   = '<div class="aouwal-ip-blocker-server-integration">';
-		$html  .= '<h2>' . esc_html__( 'Server integration (read-only)', 'aouwal-ip-blocker' ) . '</h2>';
-		$html  .= '<p>' . esc_html__( 'This summary is indicative only. No server configuration is written or modified, and PHP blocking remains the fallback.', 'aouwal-ip-blocker' ) . '</p>';
+		$html  .= '<h2>' . esc_html__( 'Server integration', 'aouwal-ip-blocker' ) . '</h2>';
+		$html  .= '<p>' . esc_html__( 'This summary is indicative only. PHP cannot verify Apache or LiteSpeed directive support or enforcement, and PHP blocking remains the fallback.', 'aouwal-ip-blocker' ) . '</p>';
 		$html  .= '<table class="widefat striped"><thead><tr>';
 		$html  .= '<th scope="col">' . esc_html__( 'Check', 'aouwal-ip-blocker' ) . '</th>';
 		$html  .= '<th scope="col">' . esc_html__( 'Status', 'aouwal-ip-blocker' ) . '</th>';

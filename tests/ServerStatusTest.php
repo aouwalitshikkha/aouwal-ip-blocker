@@ -221,7 +221,7 @@ final class Aouwal_IP_Blocker_Server_Status_Test extends TestCase {
 		$this->assertStringNotContainsString( 'secret-root', $html );
 		$this->assertStringNotContainsString( '<script>', $html );
 		$this->assertStringContainsString( '&lt;script&gt;', $html );
-		$this->assertStringContainsString( 'read-only', strtolower( $html ) );
+		$this->assertStringContainsString( 'PHP blocking remains the fallback', $html );
 		$this->assertStringContainsString( 'Detected server', $html );
 		$this->assertStringContainsString( 'Integration supported', $html );
 		$this->assertStringContainsString( '.htaccess file exists', $html );
@@ -236,5 +236,95 @@ final class Aouwal_IP_Blocker_Server_Status_Test extends TestCase {
 		$this->assertStringContainsString( 'Configuration written', $html );
 		$this->assertStringContainsString( 'Enforcement verified', $html );
 		$this->assertStringNotContainsString( '<script', $html );
+	}
+
+	public function test_build_with_disabled_state_reports_configuration_not_written() {
+		$status = Aouwal_IP_Blocker_Server_Status::build( $this->candidate(), null );
+		$rows   = $status['rows'];
+
+		$this->assertStringContainsString( 'Disabled', $rows['integration_state']['value'] );
+		$this->assertStringContainsString( 'disabled', $rows['configuration_written']['value'] );
+		$this->assertStringStartsWith( 'No', $rows['configuration_written']['value'] );
+		$this->assertSame( 'Never synchronized', $rows['last_sync_result']['value'] );
+		$this->assertSame( 'Never', $rows['last_synced_at']['value'] );
+		$this->assertSame( '0', $rows['synced_rule_count']['value'] );
+		$this->assertSame( 'None', $rows['last_sync_error']['value'] );
+		$this->assertStringStartsWith( 'No', $rows['enforcement_verified']['value'] );
+	}
+
+	public function test_build_with_enabled_synced_state_distinguishes_written_and_unverified() {
+		$state = array(
+			'enabled'         => true,
+			'last_result'     => 'ok',
+			'last_synced_at'  => 1700000000,
+			'last_rule_count' => 3,
+			'last_error'      => '',
+		);
+		$status = Aouwal_IP_Blocker_Server_Status::build( $this->candidate(), $state );
+		$rows   = $status['rows'];
+
+		$this->assertSame( 'Enabled (opt-in)', $rows['integration_state']['value'] );
+		$this->assertStringStartsWith( 'Yes', $rows['configuration_written']['value'] );
+		$this->assertStringContainsString( 'not verified', $rows['configuration_written']['value'] );
+		$this->assertSame( 'Success', $rows['last_sync_result']['value'] );
+		$this->assertStringContainsString( '2023-11-14', $rows['last_synced_at']['value'] );
+		$this->assertStringContainsString( 'UTC', $rows['last_synced_at']['value'] );
+		$this->assertSame( '3', $rows['synced_rule_count']['value'] );
+		$this->assertStringStartsWith( 'No', $rows['enforcement_verified']['value'] );
+	}
+
+	public function test_build_when_enabled_with_no_rules_reports_section_removed() {
+		$state = array(
+			'enabled'         => true,
+			'last_result'     => 'ok',
+			'last_synced_at'  => 1700000000,
+			'last_rule_count' => 0,
+			'last_error'      => '',
+		);
+		$status = Aouwal_IP_Blocker_Server_Status::build( $this->candidate(), $state );
+		$rows   = $status['rows'];
+
+		$this->assertStringStartsWith( 'No', $rows['configuration_written']['value'] );
+		$this->assertStringContainsString( 'removed', $rows['configuration_written']['value'] );
+	}
+
+	public function test_build_when_enabled_with_failed_sync_reports_and_escapes_error() {
+		$state = array(
+			'enabled'         => true,
+			'last_result'     => 'failed',
+			'last_synced_at'  => 1700000000,
+			'last_rule_count' => 2,
+			'last_error'      => '<b>Boom</b>',
+		);
+		$status = Aouwal_IP_Blocker_Server_Status::build( $this->candidate(), $state );
+		$rows   = $status['rows'];
+		$html   = Aouwal_IP_Blocker_Server_Status::render( $this->candidate(), $state );
+
+		$this->assertStringStartsWith( 'No', $rows['configuration_written']['value'] );
+		$this->assertSame( 'Failed', $rows['last_sync_result']['value'] );
+		$this->assertSame( '<b>Boom</b>', $rows['last_sync_error']['value'] );
+		$this->assertStringContainsString( '&lt;b&gt;Boom&lt;/b&gt;', $html );
+		$this->assertStringNotContainsString( '<b>Boom</b>', $html );
+	}
+
+	public function test_build_handles_malformed_sync_state() {
+		$status = Aouwal_IP_Blocker_Server_Status::build(
+			$this->candidate(),
+			array(
+				'enabled'         => '1',
+				'last_result'     => array( 'ok' ),
+				'last_synced_at'  => 'not-a-number',
+				'last_rule_count' => -5,
+				'last_error'      => 123,
+			)
+		);
+		$rows   = $status['rows'];
+
+		$this->assertSame( 'Enabled (opt-in)', $rows['integration_state']['value'] );
+		$this->assertSame( 'Never synchronized', $rows['last_sync_result']['value'] );
+		$this->assertSame( 'Never', $rows['last_synced_at']['value'] );
+		$this->assertSame( '0', $rows['synced_rule_count']['value'] );
+		$this->assertSame( 'None', $rows['last_sync_error']['value'] );
+		$this->assertSame( 'Never synchronized', Aouwal_IP_Blocker_Server_Status::build( $this->candidate(), 'bad' )['rows']['last_sync_result']['value'] );
 	}
 }

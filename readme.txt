@@ -20,6 +20,7 @@ Features:
 * Enable or disable individual rules.
 * Enable or disable blocking globally.
 * Allowlist individual IPv4/IPv6 addresses and CIDR networks.
+* Optional opt-in Apache/LiteSpeed .htaccess synchronization with verified backups (disabled by default).
 * Return HTTP 403 Forbidden for matching requests.
 * Show a read-only server integration status summary in the admin.
 * No custom database tables.
@@ -53,6 +54,29 @@ These examples use documentation-only address ranges. Replace them with the addr
 A matching request receives an HTTP 403 Forbidden response unless its IP matches an enabled allowlist entry. Allowlist entries always take precedence over block rules.
 
 To allow a trusted address, add it under the Allowlisted IP addresses and networks section in Settings > IP Blocker. Allowlist entries support individual IPv4/IPv6 addresses and CIDR networks and can be enabled, disabled, or deleted.
+
+== Server integration (optional) ==
+
+Server integration is disabled by default. PHP blocking always remains active as the compatibility and failure fallback.
+
+On Apache or LiteSpeed, when the WordPress root .htaccess file is a safe filesystem candidate, an administrator can explicitly opt in under Settings > IP Blocker > Server integration. When enabled, the plugin synchronizes a plugin-owned section between these markers:
+
+# BEGIN AOUWAL IP BLOCKER
+<RequireAll>
+    Require all granted
+    Require not ip 203.0.113.25
+</RequireAll>
+# END AOUWAL IP BLOCKER
+
+Blocking-rule and global-setting changes trigger synchronization while server integration is enabled. Disabling server integration, disabling global blocking, or having no enabled rules removes only the plugin-owned section. Unrelated .htaccess content is preserved.
+
+Before every file modification a timestamped backup is created and verified (size and SHA-256). Backups are stored in the directory defined by AOUWAL_IP_BLOCKER_BACKUP_DIR (default: a sibling aouwal-ip-blocker-backups directory outside the WordPress root), protected with deny rules, and bounded to the 10 most recent backups.
+
+PHP cannot verify Apache AllowOverride or authorization module support. Enabling server integration may cause HTTP 500 errors on hosts that reject these directives. Recovery: using a file manager or FTP, remove everything from the line "# BEGIN AOUWAL IP BLOCKER" through the line "# END AOUWAL IP BLOCKER" in the WordPress root .htaccess file, or restore a backup copy.
+
+Nginx, unknown servers, and sites with AOUWAL_IP_BLOCKER_TRUSTED_PROXIES configured are never modified; PHP blocking remains active. Automatic server-level rules stay disabled behind trusted proxies or Cloudflare until real client IP handling at the origin is verified manually.
+
+A file write is not proof of enforcement. The admin status always reports "Enforcement verified: No".
 
 == Proxy and Cloudflare configuration ==
 
