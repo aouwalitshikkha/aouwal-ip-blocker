@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_IP_Validator {
+final class Aouwal_IP_Blocker_IP_Validator {
 
 	/**
 	 * Validate and normalize a single IP address.

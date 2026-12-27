@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_IP_Resolver {
+final class Aouwal_IP_Blocker_IP_Resolver {
 
 	/**
 	 * Return the client address.
@@ -24,7 +24,7 @@ final class Aouwal_IP_Resolver {
 		$remote_address = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
 			: '';
-		$remote         = Aouwal_IP_Validator::normalize_ip( $remote_address );
+		$remote         = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $remote_address );
 
 		if ( false === $remote ) {
 			return false;
@@ -40,14 +40,14 @@ final class Aouwal_IP_Resolver {
 				continue;
 			}
 
-			$proxy_ip = Aouwal_IP_Validator::normalize_ip( $proxy_rule );
+			$proxy_ip = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $proxy_rule );
 			if ( false !== $proxy_ip && hash_equals( $proxy_ip, $remote ) ) {
 				$trusted = true;
 				break;
 			}
 
-			$proxy_cidr = Aouwal_IP_Validator::normalize_cidr( $proxy_rule );
-			if ( false !== $proxy_cidr && Aouwal_CIDR_Matcher::matches( $remote, $proxy_cidr ) ) {
+			$proxy_cidr = Aouwal_IP_Blocker_IP_Validator::normalize_cidr( $proxy_rule );
+			if ( false !== $proxy_cidr && Aouwal_IP_Blocker_CIDR_Matcher::matches( $remote, $proxy_cidr ) ) {
 				$trusted = true;
 				break;
 			}
@@ -63,7 +63,7 @@ final class Aouwal_IP_Resolver {
 			: '';
 
 		if ( '' !== $cloudflare_header ) {
-			$cloudflare_ip = Aouwal_IP_Validator::normalize_ip( $cloudflare_header );
+			$cloudflare_ip = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $cloudflare_header );
 			if ( false !== $cloudflare_ip ) {
 				return $cloudflare_ip;
 			}

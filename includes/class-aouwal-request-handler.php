@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_Request_Handler {
+final class Aouwal_IP_Blocker_Request_Handler {
 
 	/**
 	 * Register the request check.
@@ -30,13 +30,13 @@ final class Aouwal_Request_Handler {
 			return;
 		}
 
-		$settings = Aouwal_Rules_Repository::get_settings();
+		$settings = Aouwal_IP_Blocker_Rules_Repository::get_settings();
 
 		if ( empty( $settings['enabled'] ) || empty( $settings['rules'] ) ) {
 			return;
 		}
 
-		$client_ip = Aouwal_IP_Resolver::get_client_ip();
+		$client_ip = Aouwal_IP_Blocker_IP_Resolver::get_client_ip();
 		if ( false === $client_ip ) {
 			// Fail open when the server does not provide a valid remote address.
 			return;
@@ -51,10 +51,10 @@ final class Aouwal_Request_Handler {
 			$matched = false;
 
 			if ( 'single' === $rule['type'] ) {
-				$rule_ip = Aouwal_IP_Validator::normalize_ip( $rule['value'] );
+				$rule_ip = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $rule['value'] );
 				$matched = false !== $rule_ip && hash_equals( $rule_ip, $client_ip );
 			} elseif ( 'cidr' === $rule['type'] ) {
-				$matched = Aouwal_CIDR_Matcher::matches( $client_ip, $rule['value'] );
+				$matched = Aouwal_IP_Blocker_CIDR_Matcher::matches( $client_ip, $rule['value'] );
 			}
 
 			if ( $matched ) {

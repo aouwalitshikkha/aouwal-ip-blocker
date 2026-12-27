@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Aouwal_Admin {
+final class Aouwal_IP_Blocker_Admin {
 
 	/**
 	 * Register dashboard hooks.
@@ -86,7 +86,7 @@ final class Aouwal_Admin {
 		$type  = isset( $_POST['rule_type'] ) ? sanitize_key( wp_unslash( $_POST['rule_type'] ) ) : '';
 		$value = isset( $_POST['rule_value'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['rule_value'] ) ) ) : '';
 
-		$result = Aouwal_Rules_Repository::add_rule( $type, $value );
+		$result = Aouwal_IP_Blocker_Rules_Repository::add_rule( $type, $value );
 
 		if ( is_wp_error( $result ) ) {
 			if ( 'duplicate_rule' === $result->get_error_code() ) {
@@ -109,7 +109,7 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_delete' );
 
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
-		$result = Aouwal_Rules_Repository::delete_rule( $rule_id );
+		$result = Aouwal_IP_Blocker_Rules_Repository::delete_rule( $rule_id );
 		if ( is_wp_error( $result ) ) {
 			self::redirect( 'save_failed' );
 		}
@@ -128,7 +128,7 @@ final class Aouwal_Admin {
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
 
-		$result = Aouwal_Rules_Repository::set_rule_enabled( $rule_id, $enabled );
+		$result = Aouwal_IP_Blocker_Rules_Repository::set_rule_enabled( $rule_id, $enabled );
 		if ( is_wp_error( $result ) ) {
 			self::redirect( 'save_failed' );
 		}
@@ -145,7 +145,7 @@ final class Aouwal_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_toggle_global' );
 
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
-		$result = Aouwal_Rules_Repository::set_global_enabled( $enabled );
+		$result = Aouwal_IP_Blocker_Rules_Repository::set_global_enabled( $enabled );
 
 		self::redirect( $result ? 'updated' : 'save_failed' );
 	}
@@ -158,7 +158,7 @@ final class Aouwal_Admin {
 	public static function render_page() {
 		self::authorize();
 
-		$settings = Aouwal_Rules_Repository::get_settings();
+		$settings = Aouwal_IP_Blocker_Rules_Repository::get_settings();
 		$notices  = array(
 			'added'     => __( 'IP blocking rule added.', 'aouwal-ip-blocker' ),
 			'deleted'   => __( 'IP blocking rule deleted.', 'aouwal-ip-blocker' ),
