@@ -20,6 +20,7 @@ Features:
 * Enable or disable individual rules.
 * Enable or disable blocking globally.
 * Return HTTP 403 Forbidden for matching requests.
+* Show a read-only server integration status summary in the admin.
 * No custom database tables.
 * No external API requests.
 
