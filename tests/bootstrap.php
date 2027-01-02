@@ -128,6 +128,7 @@ function aouwal_test_reset_options() {
 
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-ip-validator.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-cidr-matcher.php';
+require_once dirname( __DIR__ ) . '/includes/class-aouwal-compiled-rules.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-rules-repository.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-ip-resolver.php';
 require_once dirname( __DIR__ ) . '/includes/class-aouwal-server-capability.php';
