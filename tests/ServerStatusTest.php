@@ -307,6 +307,45 @@ final class Aouwal_IP_Blocker_Server_Status_Test extends TestCase {
 		$this->assertStringNotContainsString( '<b>Boom</b>', $html );
 	}
 
+	public function test_nginx_guidance_lines_return_deny_directives_for_enabled_rules() {
+		$settings = array(
+			'enabled' => true,
+			'rules'   => array(
+				array( 'id' => '1', 'type' => 'single', 'value' => '192.0.2.10', 'enabled' => true ),
+				array( 'id' => '2', 'type' => 'cidr', 'value' => '203.0.113.77/24', 'enabled' => true ),
+				array( 'id' => '3', 'type' => 'single', 'value' => '198.51.100.7', 'enabled' => false ),
+				array( 'id' => '4', 'type' => 'single', 'value' => "192.0.2.2\nallow all;", 'enabled' => true ),
+				'not-an-array',
+			),
+		);
+
+		$lines = Aouwal_IP_Blocker_Server_Status::nginx_guidance_lines( $settings );
+
+		$this->assertSame(
+			array(
+				'# Aouwal IP Blocker manual Nginx rules',
+				'deny 192.0.2.10;',
+				'deny 203.0.113.0/24;',
+			),
+			$lines
+		);
+	}
+
+	public function test_nginx_guidance_lines_are_empty_when_disabled_or_without_valid_rules() {
+		$cases = array(
+			null,
+			'bad',
+			array( 'enabled' => false, 'rules' => array( array( 'id' => '1', 'type' => 'single', 'value' => '192.0.2.10', 'enabled' => true ) ) ),
+			array( 'enabled' => true, 'rules' => array() ),
+			array( 'enabled' => true, 'rules' => array( array( 'id' => '1', 'type' => 'single', 'value' => 'not-an-ip', 'enabled' => true ) ) ),
+			array( 'enabled' => true, 'rules' => array( array( 'id' => '1', 'type' => 'single', 'value' => '192.0.2.10', 'enabled' => false ) ) ),
+		);
+
+		foreach ( $cases as $settings ) {
+			$this->assertSame( array(), Aouwal_IP_Blocker_Server_Status::nginx_guidance_lines( $settings ) );
+		}
+	}
+
 	public function test_build_handles_malformed_sync_state() {
 		$status = Aouwal_IP_Blocker_Server_Status::build(
 			$this->candidate(),

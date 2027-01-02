@@ -100,6 +100,199 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	}
 
 	/**
+	 * Restore a verified backup over the current .htaccess file.
+	 *
+	 * Creates and verifies a new safety backup of the current state before
+	 * modifying the file. Never deletes backups on failure.
+	 *
+	 * @param string $backup_file Backup file name (basename only).
+	 * @return array Result with status (ok|refused|failed), changed, backup, restored_from, rolled_back, error.
+	 */
+	public function restore_backup( $backup_file ) {
+		$result = array(
+			'status'        => 'refused',
+			'changed'       => false,
+			'backup'        => '',
+			'restored_from' => '',
+			'rolled_back'   => false,
+			'error'         => '',
+		);
+
+		if ( ! is_string( $backup_file ) || '' === $backup_file ) {
+			$result['error'] = 'Invalid backup file name.';
+			return $result;
+		}
+
+		$backup_basename = basename( $backup_file );
+
+		if ( $backup_basename !== $backup_file || 1 !== preg_match( '/^htaccess-[0-9]{15,17}-[a-f0-9]{6}\.bak$/', $backup_file ) ) {
+			$result['error'] = 'Invalid backup file name.';
+			return $result;
+		}
+
+		$paths = $this->prepare_paths();
+		if ( ! $paths['ok'] ) {
+			$result['error'] = $paths['error'];
+			return $result;
+		}
+
+		$lock = $this->acquire_lock( $paths['backup_dir'] );
+		if ( false === $lock ) {
+			$result['error'] = 'Another synchronization is already in progress, or the lock file could not be created.';
+			return $result;
+		}
+
+		try {
+			return $this->restore_locked( $paths, $backup_file, $result );
+		} finally {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Releasing the lock handle must not emit warnings during request shutdown.
+			@flock( $lock, LOCK_UN );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive flock handle must be released directly; WP_Filesystem does not provide flock locking.
+			@fclose( $lock );
+		}
+	}
+
+	/**
+	 * Perform the locked restore sequence.
+	 *
+	 * @param array  $paths       Prepared paths.
+	 * @param string $backup_file Backup file name.
+	 * @param array  $result      Result template.
+	 * @return array
+	 */
+	private function restore_locked( $paths, $backup_file, $result ) {
+		$backup_path = $paths['backup_dir'] . DIRECTORY_SEPARATOR . $backup_file;
+		$meta_path   = $backup_path . '.json';
+		$meta_raw    = $this->read_contents( $meta_path );
+		$meta        = is_string( $meta_raw ) ? json_decode( $meta_raw, true ) : null;
+
+		if ( ! is_array( $meta ) || ! isset( $meta['sha256'], $meta['size'], $meta['existed'] ) || ! is_string( $meta['sha256'] ) ) {
+			$result['error'] = 'Backup metadata is missing or invalid.';
+			return $result;
+		}
+
+		$sha     = $meta['sha256'];
+		$size    = (int) $meta['size'];
+		$existed = ! empty( $meta['existed'] );
+
+		if ( ! $this->verify_backup_meta( $meta_path, $sha, $size, $existed ) || ! $this->verify_backup_file( $backup_path, $sha, $size ) ) {
+			$result['error'] = 'Backup failed integrity verification. The .htaccess file was not modified.';
+			return $result;
+		}
+
+		$restore_content = $this->read_contents( $backup_path );
+		if ( false === $restore_content ) {
+			$result['error'] = 'The backup file could not be read. The .htaccess file was not modified.';
+			return $result;
+		}
+
+		$target         = $paths['target'];
+		$target_existed = file_exists( $target );
+
+		if ( $target_existed ) {
+			$current = $this->read_contents( $target );
+			if ( false === $current ) {
+				$result['status'] = 'failed';
+				$result['error']  = 'The existing .htaccess file could not be read.';
+				return $result;
+			}
+			$mode = fileperms( $target ) & 0777;
+		} else {
+			$current = '';
+			$mode    = self::NEW_FILE_MODE;
+		}
+
+		if ( ( $existed && $target_existed && $restore_content === $current ) || ( ! $existed && ! $target_existed ) ) {
+			$result['status']        = 'ok';
+			$result['restored_from'] = $backup_file;
+			return $result;
+		}
+
+		$safety = $this->create_backup( $paths['backup_dir'], $current, $target_existed );
+		if ( ! $safety['ok'] ) {
+			$result['status'] = 'failed';
+			$result['error']  = $safety['error'];
+			return $result;
+		}
+
+		$result['backup'] = $safety['file'];
+
+		if ( $existed ) {
+			$temp           = $paths['root'] . DIRECTORY_SEPARATOR . '.htaccess.aouwal-ip-blocker-' . bin2hex( random_bytes( 4 ) ) . '.tmp';
+			$written        = $this->write_contents( $temp, $restore_content );
+			$restore_length = strlen( $restore_content );
+
+			if ( $written !== $restore_length ) {
+				$this->safe_unlink( $temp );
+				$result['status'] = 'failed';
+				$result['error']  = 'The temporary .htaccess file could not be written. The original file was not modified.';
+				return $result;
+			}
+
+			if ( $this->read_contents( $temp ) !== $restore_content ) {
+				$this->safe_unlink( $temp );
+				$result['status'] = 'failed';
+				$result['error']  = 'The temporary .htaccess file failed validation. The original file was not modified.';
+				return $result;
+			}
+
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Restore must preserve the original file permissions on the replacement temp file.
+			if ( ! @chmod( $temp, $mode ) || ! $this->replace( $temp, $target ) ) {
+				$this->safe_unlink( $temp );
+				$result['status'] = 'failed';
+				$result['error']  = 'The .htaccess file could not be replaced. The original file was not modified.';
+				return $result;
+			}
+
+			clearstatcache( true, $target );
+
+			if ( $this->read_contents( $target ) !== $restore_content ) {
+				$rollback = $this->rollback( $target, $target_existed, $current, $mode, $safety );
+
+				$result['status']      = 'failed';
+				$result['rolled_back'] = $rollback['ok'];
+
+				if ( $rollback['ok'] ) {
+					$result['error'] = 'Restore verification failed. The previous .htaccess state was restored from the verified safety backup.';
+				} else {
+					$result['error'] = 'Restore verification failed and automatic rollback did not succeed. Restore from the verified safety backup.';
+				}
+
+				return $result;
+			}
+		} else {
+			if ( $target_existed ) {
+				wp_delete_file( $target );
+			}
+
+			clearstatcache( true, $target );
+
+			if ( file_exists( $target ) ) {
+				$rollback = $this->rollback( $target, $target_existed, $current, $mode, $safety );
+
+				$result['status']      = 'failed';
+				$result['rolled_back'] = $rollback['ok'];
+
+				if ( $rollback['ok'] ) {
+					$result['error'] = 'Restore could not remove the created .htaccess file. The previous state was restored from the verified safety backup.';
+				} else {
+					$result['error'] = 'Restore could not remove the created .htaccess file and automatic rollback did not succeed.';
+				}
+
+				return $result;
+			}
+		}
+
+		$this->cleanup_backups( $paths['backup_dir'], $safety['file'] );
+
+		$result['status']        = 'ok';
+		$result['changed']       = true;
+		$result['restored_from'] = $backup_file;
+
+		return $result;
+	}
+
+	/**
 	 * List backups found in the backup directory, newest first.
 	 *
 	 * @return array

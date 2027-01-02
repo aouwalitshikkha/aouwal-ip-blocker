@@ -7,6 +7,7 @@ class Aouwal_Test_Htaccess_Manager extends Aouwal_IP_Blocker_Htaccess_Manager {
 	public $fail_backup_verify     = false;
 	public $fail_write_pattern     = '';
 	public $fail_replace_call_numbers = array();
+	public $corrupt_replace_call_numbers = array();
 	public $fail_verify_written    = false;
 	public $replace_calls          = 0;
 
@@ -33,7 +34,13 @@ class Aouwal_Test_Htaccess_Manager extends Aouwal_IP_Blocker_Htaccess_Manager {
 			return false;
 		}
 
-		return parent::replace( $from, $to );
+		$replaced = parent::replace( $from, $to );
+
+		if ( $replaced && in_array( $this->replace_calls, $this->corrupt_replace_call_numbers, true ) ) {
+			@file_put_contents( $to, 'CORRUPTED-CONTENT' );
+		}
+
+		return $replaced;
 	}
 
 	protected function verify_written( $target, $expected, $block ) {
@@ -477,5 +484,156 @@ final class Aouwal_IP_Blocker_Htaccess_Manager_Test extends TestCase {
 		$this->assertStringContainsString( "# BEGIN AOUWAL IP BLOCKER\r\n<RequireAll>\r\n", $content );
 		$this->assertSame( substr_count( $content, "\n" ), substr_count( $content, "\r\n" ) );
 		$this->assertSame( $original, file_get_contents( $this->backups . DIRECTORY_SEPARATOR . $result['backup'] ) );
+	}
+
+	public function test_restore_backup_round_trip_creates_safety_backup() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$manager  = new Aouwal_IP_Blocker_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$added    = $manager->sync( $this->block() );
+		$modified = file_get_contents( $this->target_path() );
+
+		$restored = $manager->restore_backup( $added['backup'] );
+
+		$this->assertSame( 'ok', $restored['status'] );
+		$this->assertTrue( $restored['changed'] );
+		$this->assertFalse( $restored['rolled_back'] );
+		$this->assertSame( $added['backup'], $restored['restored_from'] );
+		$this->assertNotSame( '', $restored['backup'] );
+		$this->assertSame( $original, file_get_contents( $this->target_path() ) );
+
+		$list = $manager->list_backups();
+		$this->assertCount( 2, $list );
+		$this->assertSame( $restored['backup'], $list[0]['file'] );
+		$this->assertTrue( $list[0]['verified'] );
+		$this->assertSame( $modified, file_get_contents( $this->backups . DIRECTORY_SEPARATOR . $list[0]['file'] ) );
+
+		$again = $manager->restore_backup( $added['backup'] );
+		$this->assertSame( 'ok', $again['status'] );
+		$this->assertFalse( $again['changed'] );
+		$this->assertSame( '', $again['backup'] );
+		$this->assertCount( 2, $manager->list_backups() );
+	}
+
+	public function test_restore_backup_refuses_invalid_names_and_path_traversal() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$manager = new Aouwal_IP_Blocker_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$invalid = array(
+			'',
+			'../htaccess-1798388780927911-d4dba4.bak',
+			'subdir/htaccess-1798388780927911-d4dba4.bak',
+			'evil.bak',
+			'htaccess-123.bak',
+			null,
+			array(),
+		);
+
+		foreach ( $invalid as $name ) {
+			$result = $manager->restore_backup( $name );
+			$this->assertSame( 'refused', $result['status'] );
+			$this->assertNotSame( '', $result['error'] );
+			$this->assertFalse( $result['changed'] );
+			$this->assertSame( $original, file_get_contents( $this->target_path() ) );
+		}
+
+		$this->assertCount( 0, $manager->list_backups() );
+	}
+
+	public function test_restore_backup_refuses_tampered_or_missing_backup() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$manager = new Aouwal_IP_Blocker_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$added   = $manager->sync( $this->block() );
+		$current = file_get_contents( $this->target_path() );
+		$path    = $this->backups . DIRECTORY_SEPARATOR . $added['backup'];
+
+		file_put_contents( $path, 'tampered' );
+
+		$result = $manager->restore_backup( $added['backup'] );
+
+		$this->assertSame( 'refused', $result['status'] );
+		$this->assertStringContainsString( 'integrity', $result['error'] );
+		$this->assertFalse( $result['changed'] );
+		$this->assertSame( $current, file_get_contents( $this->target_path() ) );
+		$this->assertFileExists( $path );
+		$this->assertSame( 'tampered', file_get_contents( $path ) );
+
+		$missing = $manager->restore_backup( 'htaccess-000000000000000-abcdef.bak' );
+		$this->assertSame( 'refused', $missing['status'] );
+		$this->assertFalse( $missing['changed'] );
+		$this->assertSame( $current, file_get_contents( $this->target_path() ) );
+	}
+
+	public function test_restore_backup_removes_target_when_backup_recorded_as_absent() {
+		$manager = new Aouwal_IP_Blocker_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$added   = $manager->sync( $this->block() );
+		$current = file_get_contents( $this->target_path() );
+
+		$this->assertFileExists( $this->target_path() );
+
+		$result = $manager->restore_backup( $added['backup'] );
+
+		$this->assertSame( 'ok', $result['status'] );
+		$this->assertTrue( $result['changed'] );
+		$this->assertFileDoesNotExist( $this->target_path() );
+
+		$list = $manager->list_backups();
+		$this->assertCount( 2, $list );
+		$this->assertTrue( $list[0]['verified'] );
+		$this->assertTrue( $list[0]['existed'] );
+		$this->assertSame( $current, file_get_contents( $this->backups . DIRECTORY_SEPARATOR . $list[0]['file'] ) );
+	}
+
+	public function test_restore_backup_replace_failure_leaves_target_unchanged() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$manager = new Aouwal_Test_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$added   = $manager->sync( $this->block() );
+		$current = file_get_contents( $this->target_path() );
+
+		$manager->fail_replace_call_numbers = array( 6 );
+
+		$result = $manager->restore_backup( $added['backup'] );
+
+		$this->assertSame( 'failed', $result['status'] );
+		$this->assertFalse( $result['changed'] );
+		$this->assertFalse( $result['rolled_back'] );
+		$this->assertStringContainsString( 'could not be replaced', $result['error'] );
+		$this->assertSame( $current, file_get_contents( $this->target_path() ) );
+
+		$list = $manager->list_backups();
+		$this->assertCount( 2, $list );
+		$this->assertSame( $result['backup'], $list[0]['file'] );
+		$this->assertTrue( $list[0]['verified'] );
+		$this->assertSame( $current, file_get_contents( $this->backups . DIRECTORY_SEPARATOR . $list[0]['file'] ) );
+	}
+
+	public function test_restore_backup_readback_failure_rolls_back_from_safety_backup() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$manager = new Aouwal_Test_Htaccess_Manager( $this->root, $this->backups, 5 );
+		$added   = $manager->sync( $this->block() );
+		$current = file_get_contents( $this->target_path() );
+
+		$manager->corrupt_replace_call_numbers = array( 6 );
+
+		$result = $manager->restore_backup( $added['backup'] );
+
+		$this->assertSame( 'failed', $result['status'] );
+		$this->assertTrue( $result['rolled_back'] );
+		$this->assertFalse( $result['changed'] );
+		$this->assertStringContainsString( 'previous .htaccess state was restored', $result['error'] );
+		$this->assertSame( $current, file_get_contents( $this->target_path() ) );
+
+		$list = $manager->list_backups();
+		$this->assertCount( 2, $list );
+		$this->assertTrue( $list[0]['verified'] );
+		$this->assertSame( $current, file_get_contents( $this->backups . DIRECTORY_SEPARATOR . $list[0]['file'] ) );
 	}
 }

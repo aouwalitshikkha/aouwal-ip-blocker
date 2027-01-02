@@ -274,6 +274,36 @@ final class Aouwal_IP_Blocker_Server_Status {
 	}
 
 	/**
+	 * Build manual Nginx deny lines from current settings for the guidance panel.
+	 *
+	 * Returns an empty array when global blocking is disabled or no enabled
+	 * valid rules exist.
+	 *
+	 * @param mixed $settings Settings array with enabled and rules keys.
+	 * @return array
+	 */
+	public static function nginx_guidance_lines( $settings ) {
+		if ( ! is_array( $settings ) || empty( $settings['enabled'] ) ) {
+			return array();
+		}
+
+		$rules   = isset( $settings['rules'] ) && is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$entries = Aouwal_IP_Blocker_Apache_Rules_Generator::entries( $rules );
+
+		if ( empty( $entries ) ) {
+			return array();
+		}
+
+		$lines = array( '# Aouwal IP Blocker manual Nginx rules' );
+
+		foreach ( $entries as $entry ) {
+			$lines[] = 'deny ' . $entry . ';';
+		}
+
+		return $lines;
+	}
+
+	/**
 	 * Explain whether automatic .htaccess management is supported.
 	 *
 	 * @param string $server Normalized server identifier.
