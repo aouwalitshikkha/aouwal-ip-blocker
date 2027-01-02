@@ -14,4 +14,5 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 if ( defined( 'AOUWAL_IP_BLOCKER_DELETE_DATA' ) && AOUWAL_IP_BLOCKER_DELETE_DATA ) {
 	delete_option( 'aouwal_ip_blocker_settings' );
+	delete_option( 'aouwal_ip_blocker_server_sync' );
 }

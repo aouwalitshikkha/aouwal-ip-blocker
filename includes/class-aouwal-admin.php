@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Admin settings page and action handlers.
+ */
 final class Aouwal_IP_Blocker_Admin {
 
 	/**
@@ -115,7 +118,7 @@ final class Aouwal_IP_Blocker_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_delete' );
 
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
-		$result = Aouwal_IP_Blocker_Rules_Repository::delete_rule( $rule_id );
+		$result  = Aouwal_IP_Blocker_Rules_Repository::delete_rule( $rule_id );
 		if ( is_wp_error( $result ) ) {
 			self::redirect( 'save_failed' );
 		}
@@ -149,8 +152,8 @@ final class Aouwal_IP_Blocker_Admin {
 	public static function handle_add_allowlist() {
 		self::authorize();
 		check_admin_referer( 'aouwal_ip_blocker_add_allowlist' );
-		$type  = isset( $_POST['allowlist_type'] ) ? sanitize_key( wp_unslash( $_POST['allowlist_type'] ) ) : '';
-		$value = isset( $_POST['allowlist_value'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['allowlist_value'] ) ) ) : '';
+		$type   = isset( $_POST['allowlist_type'] ) ? sanitize_key( wp_unslash( $_POST['allowlist_type'] ) ) : '';
+		$value  = isset( $_POST['allowlist_value'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['allowlist_value'] ) ) ) : '';
 		$result = Aouwal_IP_Blocker_Rules_Repository::add_allowlist_rule( $type, $value );
 		if ( is_wp_error( $result ) ) {
 			if ( 'duplicate_rule' === $result->get_error_code() ) {
@@ -170,7 +173,7 @@ final class Aouwal_IP_Blocker_Admin {
 		self::authorize();
 		check_admin_referer( 'aouwal_ip_blocker_delete_allowlist' );
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
-		$result = Aouwal_IP_Blocker_Rules_Repository::delete_allowlist_rule( $rule_id );
+		$result  = Aouwal_IP_Blocker_Rules_Repository::delete_allowlist_rule( $rule_id );
 		if ( is_wp_error( $result ) ) {
 			self::redirect( 'allow_save_failed' );
 		}
@@ -187,7 +190,7 @@ final class Aouwal_IP_Blocker_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_toggle_allowlist' );
 		$rule_id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
-		$result = Aouwal_IP_Blocker_Rules_Repository::set_allowlist_rule_enabled( $rule_id, $enabled );
+		$result  = Aouwal_IP_Blocker_Rules_Repository::set_allowlist_rule_enabled( $rule_id, $enabled );
 		if ( is_wp_error( $result ) ) {
 			self::redirect( 'allow_save_failed' );
 		}
@@ -204,7 +207,7 @@ final class Aouwal_IP_Blocker_Admin {
 		check_admin_referer( 'aouwal_ip_blocker_toggle_global' );
 
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
-		$result = Aouwal_IP_Blocker_Rules_Repository::set_global_enabled( $enabled );
+		$result  = Aouwal_IP_Blocker_Rules_Repository::set_global_enabled( $enabled );
 
 		self::redirect( $result ? 'updated' : 'save_failed' );
 	}
@@ -267,31 +270,31 @@ final class Aouwal_IP_Blocker_Admin {
 
 		$settings = Aouwal_IP_Blocker_Rules_Repository::get_settings();
 		$notices  = array(
-			'added'     => __( 'IP blocking rule added.', 'aouwal-ip-blocker' ),
-			'deleted'   => __( 'IP blocking rule deleted.', 'aouwal-ip-blocker' ),
-			'updated'   => __( 'Settings updated.', 'aouwal-ip-blocker' ),
-			'invalid'   => __( 'Enter a valid IP address or CIDR network.', 'aouwal-ip-blocker' ),
-			'duplicate' => __( 'That rule already exists.', 'aouwal-ip-blocker' ),
-			'not_found'  => __( 'The requested rule could not be found.', 'aouwal-ip-blocker' ),
+			'added'       => __( 'IP blocking rule added.', 'aouwal-ip-blocker' ),
+			'deleted'     => __( 'IP blocking rule deleted.', 'aouwal-ip-blocker' ),
+			'updated'     => __( 'Settings updated.', 'aouwal-ip-blocker' ),
+			'invalid'     => __( 'Enter a valid IP address or CIDR network.', 'aouwal-ip-blocker' ),
+			'duplicate'   => __( 'That rule already exists.', 'aouwal-ip-blocker' ),
+			'not_found'   => __( 'The requested rule could not be found.', 'aouwal-ip-blocker' ),
 			'save_failed' => __( 'The rule could not be saved. Please try again.', 'aouwal-ip-blocker' ),
 		);
 
 		$notices = array_merge(
 			$notices,
 			array(
-				'allow_added' => __( 'Allowlist entry added.', 'aouwal-ip-blocker' ),
-				'allow_deleted' => __( 'Allowlist entry deleted.', 'aouwal-ip-blocker' ),
-				'allow_updated' => __( 'Allowlist entry updated.', 'aouwal-ip-blocker' ),
-				'allow_invalid' => __( 'Enter a valid IP address or CIDR network for the allowlist.', 'aouwal-ip-blocker' ),
-				'allow_duplicate' => __( 'That allowlist entry already exists.', 'aouwal-ip-blocker' ),
-				'allow_not_found' => __( 'The requested allowlist entry could not be found.', 'aouwal-ip-blocker' ),
-				'allow_save_failed' => __( 'The allowlist entry could not be saved. Please try again.', 'aouwal-ip-blocker' ),
-				'server_enabled' => __( 'Server integration enabled. The managed section was synchronized.', 'aouwal-ip-blocker' ),
-				'server_enable_failed' => __( 'Server integration could not be enabled. See the Server integration status for details.', 'aouwal-ip-blocker' ),
-				'server_disabled' => __( 'Server integration disabled and managed rules removed where possible.', 'aouwal-ip-blocker' ),
-				'server_disable_failed' => __( 'Server integration was disabled, but the managed rules could not be removed automatically. See the Server integration status for details.', 'aouwal-ip-blocker' ),
-				'server_synced' => __( 'Server integration synchronized.', 'aouwal-ip-blocker' ),
-				'server_sync_failed' => __( 'Server integration synchronization did not complete successfully. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'allow_added'             => __( 'Allowlist entry added.', 'aouwal-ip-blocker' ),
+				'allow_deleted'           => __( 'Allowlist entry deleted.', 'aouwal-ip-blocker' ),
+				'allow_updated'           => __( 'Allowlist entry updated.', 'aouwal-ip-blocker' ),
+				'allow_invalid'           => __( 'Enter a valid IP address or CIDR network for the allowlist.', 'aouwal-ip-blocker' ),
+				'allow_duplicate'         => __( 'That allowlist entry already exists.', 'aouwal-ip-blocker' ),
+				'allow_not_found'         => __( 'The requested allowlist entry could not be found.', 'aouwal-ip-blocker' ),
+				'allow_save_failed'       => __( 'The allowlist entry could not be saved. Please try again.', 'aouwal-ip-blocker' ),
+				'server_enabled'          => __( 'Server integration enabled. The managed section was synchronized.', 'aouwal-ip-blocker' ),
+				'server_enable_failed'    => __( 'Server integration could not be enabled. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'server_disabled'         => __( 'Server integration disabled and managed rules removed where possible.', 'aouwal-ip-blocker' ),
+				'server_disable_failed'   => __( 'Server integration was disabled, but the managed rules could not be removed automatically. See the Server integration status for details.', 'aouwal-ip-blocker' ),
+				'server_synced'           => __( 'Server integration synchronized.', 'aouwal-ip-blocker' ),
+				'server_sync_failed'      => __( 'Server integration synchronization did not complete successfully. See the Server integration status for details.', 'aouwal-ip-blocker' ),
 				'server_confirm_required' => __( 'Confirm the server integration warning before enabling.', 'aouwal-ip-blocker' ),
 			)
 		);

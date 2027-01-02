@@ -13,11 +13,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Safe .htaccess file manager with mandatory verified backups.
+ */
 class Aouwal_IP_Blocker_Htaccess_Manager {
 
-	const LOCK_FILE       = '.aouwal-ip-blocker.lock';
+	const LOCK_FILE         = '.aouwal-ip-blocker.lock';
 	const DEFAULT_RETENTION = 10;
-	const NEW_FILE_MODE   = 0644;
+	const NEW_FILE_MODE     = 0644;
 
 	/**
 	 * WordPress root directory path.
@@ -48,8 +51,8 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @param int    $retention      Maximum number of backups to keep.
 	 */
 	public function __construct( $wordpress_root, $backup_dir, $retention = self::DEFAULT_RETENTION ) {
-		$this->root       = is_string( $wordpress_root ) ? rtrim( $wordpress_root, "/\\" ) : '';
-		$this->backup_dir = is_string( $backup_dir ) ? rtrim( $backup_dir, "/\\" ) : '';
+		$this->root       = is_string( $wordpress_root ) ? rtrim( $wordpress_root, '/\\' ) : '';
+		$this->backup_dir = is_string( $backup_dir ) ? rtrim( $backup_dir, '/\\' ) : '';
 		$retention        = (int) $retention;
 		$this->retention  = $retention >= 1 ? $retention : self::DEFAULT_RETENTION;
 	}
@@ -89,8 +92,9 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 		try {
 			return $this->sync_locked( $paths, $block, $result );
 		} finally {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Releasing the lock handle must not emit warnings during request shutdown.
 			@flock( $lock, LOCK_UN );
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Exclusive flock handle must be released directly; WP_Filesystem does not provide flock locking.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive flock handle must be released directly; WP_Filesystem does not provide flock locking.
 			@fclose( $lock );
 		}
 	}
@@ -106,6 +110,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 			return array();
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Directory scan failures are handled through the false return check.
 		$entries = @scandir( $dir );
 		if ( ! is_array( $entries ) ) {
 			return array();
@@ -120,8 +125,9 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 
 			$path      = $dir . DIRECTORY_SEPARATOR . $name;
 			$meta_path = $path . '.json';
-			$meta_raw  = @file_get_contents( $meta_path );
-			$meta      = is_string( $meta_raw ) ? json_decode( $meta_raw, true ) : null;
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Metadata is read only from the plugin-managed backup directory; failures are handled.
+			$meta_raw = @file_get_contents( $meta_path );
+			$meta     = is_string( $meta_raw ) ? json_decode( $meta_raw, true ) : null;
 
 			$sha     = is_array( $meta ) && isset( $meta['sha256'] ) && is_string( $meta['sha256'] ) ? $meta['sha256'] : '';
 			$size    = is_array( $meta ) && isset( $meta['size'] ) ? (int) $meta['size'] : -1;
@@ -200,7 +206,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 		$temp             = $paths['root'] . DIRECTORY_SEPARATOR . '.htaccess.aouwal-ip-blocker-' . bin2hex( random_bytes( 4 ) ) . '.tmp';
 
 		$written = $this->write_contents( $temp, $new_content );
-		if ( $written !== strlen( $new_content ) ) {
+		if ( strlen( $new_content ) !== $written ) {
 			$this->safe_unlink( $temp );
 			$result['status'] = 'failed';
 			$result['error']  = 'The temporary .htaccess file could not be written. The original file was not modified.';
@@ -215,7 +221,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 			return $result;
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The atomic-replace workflow must preserve the exact original file permissions on the temporary file.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- The atomic-replace workflow must preserve the exact original file permissions on the temporary file.
 		if ( ! @chmod( $temp, $mode ) ) {
 			$this->safe_unlink( $temp );
 			$result['status'] = 'failed';
@@ -296,7 +302,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 		}
 
 		if ( ! file_exists( $this->backup_dir ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- The backup directory is outside the WordPress root and must be created with private 0700 permissions.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- The backup directory is outside the WordPress root and must be created with private 0700 permissions; failures are handled through the false return check.
 			if ( ! @mkdir( $this->backup_dir, 0700, true ) && ! is_dir( $this->backup_dir ) ) {
 				$result['error'] = 'The backup directory could not be created.';
 				return $result;
@@ -324,7 +330,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 			return $result;
 		}
 
-		$target = rtrim( $root, "/\\" ) . DIRECTORY_SEPARATOR . '.htaccess';
+		$target = rtrim( $root, '/\\' ) . DIRECTORY_SEPARATOR . '.htaccess';
 
 		if ( is_link( $target ) ) {
 			$result['error'] = 'The .htaccess path is a symbolic link; automatic management is refused.';
@@ -361,14 +367,15 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return resource|false
 	 */
 	private function acquire_lock( $backup_dir ) {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- An exclusive flock lock requires a raw file handle; WP_Filesystem does not provide flock locking.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- An exclusive flock lock requires a raw file handle; WP_Filesystem does not provide flock locking.
 		$handle = @fopen( $backup_dir . DIRECTORY_SEPARATOR . self::LOCK_FILE, 'c' );
 		if ( false === $handle ) {
 			return false;
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Lock contention is detected through the boolean return value.
 		if ( ! @flock( $handle, LOCK_EX | LOCK_NB ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Exclusive flock handle must be released directly; WP_Filesystem does not provide flock locking.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive flock handle must be released directly; WP_Filesystem does not provide flock locking.
 			@fclose( $handle );
 			return false;
 		}
@@ -393,12 +400,12 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 		$sha      = hash( 'sha256', $content );
 		$size     = strlen( $content );
 		$result   = array(
-			'ok'     => false,
-			'error'  => '',
-			'file'   => '',
-			'path'   => '',
-			'sha256' => $sha,
-			'size'   => $size,
+			'ok'      => false,
+			'error'   => '',
+			'file'    => '',
+			'path'    => '',
+			'sha256'  => $sha,
+			'size'    => $size,
 			'existed' => (bool) $existed,
 		);
 
@@ -414,7 +421,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 			'existed'    => (bool) $existed,
 			'created_at' => gmdate( 'c' ),
 		);
-		$meta_json = json_encode( $meta_data );
+		$meta_json = wp_json_encode( $meta_data );
 
 		if ( ! is_string( $meta_json ) || $this->write_contents( $meta_tmp, $meta_json ) !== strlen( $meta_json ) ) {
 			$this->safe_unlink( $temp );
@@ -481,19 +488,19 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 		$temp    = dirname( $target ) . DIRECTORY_SEPARATOR . '.htaccess.aouwal-rollback-' . bin2hex( random_bytes( 4 ) ) . '.tmp';
 		$written = $this->write_contents( $temp, $original );
 
-		if ( $written !== strlen( $original ) ) {
+		if ( strlen( $original ) !== $written ) {
 			$this->safe_unlink( $temp );
 			return array( 'ok' => false );
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Rollback must restore the original file permissions on the replacement temp file.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.PHP.NoSilencedErrors.Discouraged -- Rollback must restore the original file permissions on the replacement temp file.
 		if ( ! @chmod( $temp, $mode ) || ! $this->replace( $temp, $target ) ) {
 			$this->safe_unlink( $temp );
 			return array( 'ok' => false );
 		}
 
 		clearstatcache( true, $target );
-		$restored = $this->read_contents( $target ) === $original;
+		$restored  = $this->read_contents( $target ) === $original;
 		$backup_ok = $this->verify_backup_file( $backup['path'], $backup['sha256'], $backup['size'] );
 
 		return array( 'ok' => $restored && $backup_ok );
@@ -509,6 +516,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return void
 	 */
 	private function cleanup_backups( $backup_dir, $keep_file ) {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Directory scan failures are handled through the false return check.
 		$entries = @scandir( $backup_dir );
 		if ( ! is_array( $entries ) ) {
 			return;
@@ -550,6 +558,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 			return false;
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- File existence is checked before hashing; a concurrent removal is handled by the false return.
 		$hash = @hash_file( 'sha256', $path );
 
 		return is_string( $hash ) && hash_equals( $sha256, $hash );
@@ -621,6 +630,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return string|false
 	 */
 	protected function read_contents( $path ) {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Raw byte reads are required for backup/section verification; failures are handled through the false return.
 		return @file_get_contents( $path );
 	}
 
@@ -632,6 +642,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return int|false Bytes written or false.
 	 */
 	protected function write_contents( $path, $content ) {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Raw byte writes to atomic temporary files are required for the backup/replace workflow; failures are handled through the byte-count return.
 		return @file_put_contents( $path, $content );
 	}
 
@@ -643,7 +654,7 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return bool
 	 */
 	protected function replace( $from, $to ) {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Atomic rename in the same directory is required for safe replacement; WP_Filesystem::move() is not guaranteed atomic.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- Atomic rename in the same directory is required for safe replacement; WP_Filesystem::move() is not guaranteed atomic.
 		return @rename( $from, $to );
 	}
 
@@ -667,8 +678,8 @@ class Aouwal_IP_Blocker_Htaccess_Manager {
 	 * @return bool
 	 */
 	private function is_within( $path, $root ) {
-		$path = str_replace( '\\', '/', rtrim( $path, "/\\" ) );
-		$root = str_replace( '\\', '/', rtrim( $root, "/\\" ) );
+		$path = str_replace( '\\', '/', rtrim( $path, '/\\' ) );
+		$root = str_replace( '\\', '/', rtrim( $root, '/\\' ) );
 
 		if ( '\\' === DIRECTORY_SEPARATOR ) {
 			$path = strtolower( $path );

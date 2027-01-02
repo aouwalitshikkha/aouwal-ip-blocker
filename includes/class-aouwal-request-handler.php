@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Early PHP request interception and blocking.
+ */
 final class Aouwal_IP_Blocker_Request_Handler {
 
 	/**

@@ -8,6 +8,8 @@
  * Author: Aouwal
  * License: GPL-2.0-or-later
  * Text Domain: aouwal-ip-blocker
+ *
+ * @package Aouwal_IP_Blocker
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

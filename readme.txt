@@ -14,6 +14,8 @@ Block individual IPv4/IPv6 addresses and CIDR networks from accessing WordPress.
 
 Aouwal IP Blocker is a lightweight WordPress plugin for manually blocking individual IP addresses and CIDR networks.
 
+Source code: https://github.com/aouwalitshikkha/aouwal-ip-blocker
+
 Features:
 * Block a single IPv4 or IPv6 address.
 * Block IPv4 or IPv6 CIDR networks.
@@ -22,7 +24,7 @@ Features:
 * Allowlist individual IPv4/IPv6 addresses and CIDR networks.
 * Optional opt-in Apache/LiteSpeed .htaccess synchronization with verified backups (disabled by default).
 * Return HTTP 403 Forbidden for matching requests.
-* Show a read-only server integration status summary in the admin.
+* Server integration status summary with explicit opt-in synchronization controls.
 * No custom database tables.
 * No external API requests.
 
@@ -84,6 +86,8 @@ By default, the plugin uses REMOTE_ADDR and does not trust forwarded headers.
 
 If your site is behind a reverse proxy, define AOUWAL_IP_BLOCKER_TRUSTED_PROXIES in wp-config.php as an array of the proxy IP addresses or CIDR networks that you control. The plugin will only read CF-Connecting-IP when REMOTE_ADDR matches one of those trusted proxies.
 
+Only Cloudflare's CF-Connecting-IP header is supported, and only from explicitly trusted proxies. Generic X-Forwarded-For and X-Real-IP headers are never read or trusted.
+
 Example (replace the documentation address with your actual trusted proxy address/network):
 
 define( 'AOUWAL_IP_BLOCKER_TRUSTED_PROXIES', array( '192.0.2.10', '2001:db8:ffff::/48' ) );
@@ -98,13 +102,19 @@ define( 'AOUWAL_IP_BLOCKER_DISABLE', true );
 
 This disables the blocking engine without deleting saved rules. You can also deactivate the plugin by renaming its directory through your hosting file manager or FTP.
 
+== Multisite ==
+
+Aouwal IP Blocker settings, rules, and server integration state are stored per site. Network-wide protection is not supported: network activation does not create network-wide rules, and each site must be configured separately by its administrators. Uninstall cleanup applies to the current site only; define AOUWAL_IP_BLOCKER_DELETE_DATA on each site whose data should be removed.
+
 == Data removal ==
 
 Rules are preserved when the plugin is deactivated and, by default, when it is uninstalled.
 
-To delete plugin settings during uninstall, add this to wp-config.php before uninstalling:
+To delete plugin settings and server integration state during uninstall, add this to wp-config.php before uninstalling:
 
 define( 'AOUWAL_IP_BLOCKER_DELETE_DATA', true );
+
+Files in the server integration backup directory are not deleted automatically.
 
 == Privacy ==
 

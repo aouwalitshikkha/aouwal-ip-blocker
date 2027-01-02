@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Binary IP and CIDR matching.
+ */
 final class Aouwal_IP_Blocker_CIDR_Matcher {
 
 	/**

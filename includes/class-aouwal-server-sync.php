@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Opt-in server integration synchronization service.
+ */
 final class Aouwal_IP_Blocker_Server_Sync {
 
 	const OPTION_NAME     = 'aouwal_ip_blocker_server_sync';
@@ -25,16 +28,16 @@ final class Aouwal_IP_Blocker_Server_Sync {
 	 */
 	public static function defaults() {
 		return array(
-			'enabled'               => false,
-			'last_result'           => '',
-			'last_attempt_at'       => 0,
-			'last_synced_at'        => 0,
-			'last_rule_count'       => 0,
-			'last_server'           => '',
-			'last_error'            => '',
-			'last_backup'           => '',
-			'last_changed'          => false,
-			'enforcement_verified'  => false,
+			'enabled'              => false,
+			'last_result'          => '',
+			'last_attempt_at'      => 0,
+			'last_synced_at'       => 0,
+			'last_rule_count'      => 0,
+			'last_server'          => '',
+			'last_error'           => '',
+			'last_backup'          => '',
+			'last_changed'         => false,
+			'enforcement_verified' => false,
 		);
 	}
 
@@ -100,7 +103,7 @@ final class Aouwal_IP_Blocker_Server_Sync {
 			return AOUWAL_IP_BLOCKER_BACKUP_DIR;
 		}
 
-		$root = rtrim( ABSPATH, "/\\" );
+		$root = rtrim( ABSPATH, '/\\' );
 
 		return dirname( $root ) . DIRECTORY_SEPARATOR . self::BACKUP_DIR_NAME;
 	}
@@ -210,7 +213,7 @@ final class Aouwal_IP_Blocker_Server_Sync {
 		}
 
 		if ( ! file_exists( $backup_dir ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- The backup directory is created outside the WordPress root with private 0700 permissions and receives its own deny rules before any backup is written.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.PHP.NoSilencedErrors.Discouraged -- The backup directory is created outside the WordPress root with private 0700 permissions and receives its own deny rules before any backup is written.
 			if ( ! @mkdir( $backup_dir, 0700, true ) && ! is_dir( $backup_dir ) ) {
 				return false;
 			}
@@ -223,11 +226,13 @@ final class Aouwal_IP_Blocker_Server_Sync {
 		$rules_file = $backup_dir . DIRECTORY_SEPARATOR . '.htaccess';
 
 		if ( ! file_exists( $rules_file ) ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The protected backup directory needs a deny-rules .htaccess; failures are checked through the boolean return.
 			$written = @file_put_contents( $rules_file, "Require all denied\n" );
 			if ( false === $written ) {
 				return false;
 			}
 		} else {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Existing protection rules are read only from the plugin-managed backup directory; failures are handled.
 			$rules = @file_get_contents( $rules_file );
 			if ( ! is_string( $rules ) || ( false === stripos( $rules, 'Require all denied' ) && false === stripos( $rules, 'Deny from all' ) ) ) {
 				return false;
@@ -237,6 +242,7 @@ final class Aouwal_IP_Blocker_Server_Sync {
 		$index_file = $backup_dir . DIRECTORY_SEPARATOR . 'index.php';
 
 		if ( ! file_exists( $index_file ) ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The backup directory receives a silence index.php so directory listing never exposes backups.
 			@file_put_contents( $index_file, "<?php\n// Silence is golden.\n" );
 		}
 
@@ -277,10 +283,10 @@ final class Aouwal_IP_Blocker_Server_Sync {
 	 * Does nothing unless the administrator opted in. Synchronization failures
 	 * are recorded in state and never roll back rule changes in WordPress.
 	 *
-	 * @param array|null $settings        Optional settings override.
-	 * @param array|null $capability      Optional capability override.
+	 * @param array|null  $settings        Optional settings override.
+	 * @param array|null  $capability      Optional capability override.
 	 * @param object|null $manager        Optional manager override.
-	 * @param mixed      $trusted_proxies Optional proxy override.
+	 * @param mixed       $trusted_proxies Optional proxy override.
 	 * @return array
 	 */
 	public static function sync_rules( $settings = null, $capability = null, $manager = null, $trusted_proxies = null ) {
@@ -305,10 +311,10 @@ final class Aouwal_IP_Blocker_Server_Sync {
 			$capability = Aouwal_IP_Blocker_Server_Capability::inspect();
 		}
 
-		$rules     = is_array( $settings ) && isset( $settings['rules'] ) && is_array( $settings['rules'] ) ? $settings['rules'] : array();
-		$active    = is_array( $settings ) && ! empty( $settings['enabled'] );
+		$rules      = is_array( $settings ) && isset( $settings['rules'] ) && is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$active     = is_array( $settings ) && ! empty( $settings['enabled'] );
 		$rule_count = $active ? count( Aouwal_IP_Blocker_Apache_Rules_Generator::entries( $rules ) ) : 0;
-		$gate      = self::can_sync( $capability, $trusted_proxies );
+		$gate       = self::can_sync( $capability, $trusted_proxies );
 
 		if ( ! $gate['ok'] ) {
 			$result = array(

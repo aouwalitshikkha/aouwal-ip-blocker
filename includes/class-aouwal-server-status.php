@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Server integration status view builder and renderer.
+ */
 final class Aouwal_IP_Blocker_Server_Status {
 
 	/**
@@ -45,13 +48,13 @@ final class Aouwal_IP_Blocker_Server_Status {
 			$server = 'unknown';
 		}
 
-		$confidence = is_string( $defaults['confidence'] ) ? strtolower( $defaults['confidence'] ) : 'none';
+		$confidence        = is_string( $defaults['confidence'] ) ? strtolower( $defaults['confidence'] ) : 'none';
 		$confidence_labels = self::confidence_labels();
 		if ( ! array_key_exists( $confidence, $confidence_labels ) ) {
 			$confidence = 'none';
 		}
 
-		$source = is_string( $defaults['source'] ) ? $defaults['source'] : '';
+		$source        = is_string( $defaults['source'] ) ? $defaults['source'] : '';
 		$source_labels = self::source_labels();
 		if ( ! array_key_exists( $source, $source_labels ) ) {
 			$source = 'unavailable';
@@ -110,7 +113,7 @@ final class Aouwal_IP_Blocker_Server_Status {
 		);
 
 		if ( 'unsupported' === $status ) {
-			$rows['file_exists'] = array(
+			$rows['file_exists']   = array(
 				'label' => __( '.htaccess file exists', 'aouwal-ip-blocker' ),
 				'value' => __( 'Not checked (server not supported for automatic .htaccess management)', 'aouwal-ip-blocker' ),
 			);
@@ -123,7 +126,7 @@ final class Aouwal_IP_Blocker_Server_Status {
 				'value' => __( 'Not checked', 'aouwal-ip-blocker' ),
 			);
 		} elseif ( $file_exists ) {
-			$rows['file_exists'] = array(
+			$rows['file_exists']   = array(
 				'label' => __( '.htaccess file exists', 'aouwal-ip-blocker' ),
 				'value' => __( 'Yes', 'aouwal-ip-blocker' ),
 			);
@@ -136,7 +139,7 @@ final class Aouwal_IP_Blocker_Server_Status {
 				'value' => $writable ? __( 'Yes', 'aouwal-ip-blocker' ) : __( 'No', 'aouwal-ip-blocker' ),
 			);
 		} else {
-			$rows['file_exists'] = array(
+			$rows['file_exists']   = array(
 				'label' => __( '.htaccess file exists', 'aouwal-ip-blocker' ),
 				'value' => __( 'No', 'aouwal-ip-blocker' ),
 			);

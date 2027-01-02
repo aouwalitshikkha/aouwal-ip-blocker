@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Trusted-proxy aware client IP resolver.
+ */
 final class Aouwal_IP_Blocker_IP_Resolver {
 
 	/**
