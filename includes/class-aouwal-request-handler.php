@@ -49,24 +49,17 @@ final class Aouwal_IP_Blocker_Request_Handler {
 			return;
 		}
 
-		foreach ( $settings['rules'] as $rule ) {
-			// Defensively ignore malformed option data instead of risking a PHP warning or fatal error.
-			if ( ! is_array( $rule ) || empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
-				continue;
-			}
+		$packed_client = Aouwal_IP_Blocker_Compiled_Rules::pack_client_ip( $client_ip );
 
-			$matched = false;
+		if ( false === $packed_client ) {
+			return;
+		}
 
-			if ( 'single' === $rule['type'] ) {
-				$rule_ip = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $rule['value'] );
-				$matched = false !== $rule_ip && hash_equals( $rule_ip, $client_ip );
-			} elseif ( 'cidr' === $rule['type'] ) {
-				$matched = Aouwal_IP_Blocker_CIDR_Matcher::matches( $client_ip, $rule['value'] );
-			}
+		// Rules from the repository are already validated and canonical; compile them once for this request.
+		$compiled_rules = Aouwal_IP_Blocker_Compiled_Rules::compile( $settings['rules'], true );
 
-			if ( $matched ) {
-				self::forbidden();
-			}
+		if ( Aouwal_IP_Blocker_Compiled_Rules::matches_packed( $packed_client, $compiled_rules ) ) {
+			self::forbidden();
 		}
 	}
 
@@ -82,20 +75,16 @@ final class Aouwal_IP_Blocker_Request_Handler {
 			return false;
 		}
 
-		foreach ( $settings['allowlist'] as $rule ) {
-			if ( ! is_array( $rule ) || empty( $rule['enabled'] ) || empty( $rule['type'] ) || empty( $rule['value'] ) ) {
-				continue;
-			}
-			if ( 'single' === $rule['type'] ) {
-				$rule_ip = Aouwal_IP_Blocker_IP_Validator::normalize_ip( $rule['value'] );
-				if ( false !== $rule_ip && hash_equals( $rule_ip, $client_ip ) ) {
-					return true;
-				}
-			} elseif ( 'cidr' === $rule['type'] && Aouwal_IP_Blocker_CIDR_Matcher::matches( $client_ip, $rule['value'] ) ) {
-				return true;
-			}
+		$packed = Aouwal_IP_Blocker_Compiled_Rules::pack_client_ip( $client_ip );
+
+		if ( false === $packed ) {
+			return false;
 		}
-		return false;
+
+		// Allowlist values from the repository are already validated and canonical.
+		$compiled = Aouwal_IP_Blocker_Compiled_Rules::compile( $settings['allowlist'], true );
+
+		return Aouwal_IP_Blocker_Compiled_Rules::matches_packed( $packed, $compiled );
 	}
 
 	/**
