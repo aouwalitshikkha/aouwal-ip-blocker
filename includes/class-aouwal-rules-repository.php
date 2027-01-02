@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Persistent rule and allowlist storage.
+ */
 final class Aouwal_IP_Blocker_Rules_Repository {
 
 	const OPTION_NAME = 'aouwal_ip_blocker_settings';
@@ -20,9 +23,9 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 */
 	public static function defaults() {
 		return array(
-			'version' => AOUWAL_IP_BLOCKER_VERSION,
-			'enabled' => true,
-			'rules'   => array(),
+			'version'   => AOUWAL_IP_BLOCKER_VERSION,
+			'enabled'   => true,
+			'rules'     => array(),
 			'allowlist' => array(),
 		);
 	}
@@ -50,10 +53,10 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 			return self::defaults();
 		}
 
-		$settings = wp_parse_args( $settings, self::defaults() );
+		$settings            = wp_parse_args( $settings, self::defaults() );
 		$settings['enabled'] = ! empty( $settings['enabled'] );
-		$stored_rules = is_array( $settings['rules'] ) ? $settings['rules'] : array();
-		$settings['rules'] = array();
+		$stored_rules        = is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$settings['rules']   = array();
 
 		foreach ( $stored_rules as $rule ) {
 			if ( ! is_array( $rule ) || empty( $rule['id'] ) || ! is_string( $rule['id'] ) || empty( $rule['type'] ) || ! is_string( $rule['type'] ) || ! isset( $rule['value'] ) || ! is_string( $rule['value'] ) ) {
@@ -80,7 +83,7 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 			);
 		}
 
-		$stored_allowlist = is_array( $settings['allowlist'] ) ? $settings['allowlist'] : array();
+		$stored_allowlist      = is_array( $settings['allowlist'] ) ? $settings['allowlist'] : array();
 		$settings['allowlist'] = array();
 
 		foreach ( $stored_allowlist as $rule ) {
@@ -179,7 +182,7 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 */
 	public static function delete_rule( $rule_id ) {
 		$settings = self::get_settings();
-		$before = count( $settings['rules'] );
+		$before   = count( $settings['rules'] );
 
 		$settings['rules'] = array_values(
 			array_filter(
@@ -190,7 +193,7 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 			)
 		);
 
-		if ( $before === count( $settings['rules'] ) ) {
+		if ( count( $settings['rules'] ) === $before ) {
 			return false;
 		}
 
@@ -212,12 +215,12 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 */
 	public static function set_rule_enabled( $rule_id, $enabled ) {
 		$settings = self::get_settings();
-		$found = false;
+		$found    = false;
 
 		foreach ( $settings['rules'] as &$rule ) {
 			if ( hash_equals( (string) $rule['id'], (string) $rule_id ) ) {
 				$rule['enabled'] = (bool) $enabled;
-				$found = true;
+				$found           = true;
 				break;
 			}
 		}
@@ -243,7 +246,7 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 * @return bool
 	 */
 	public static function set_global_enabled( $enabled ) {
-		$settings = self::get_settings();
+		$settings            = self::get_settings();
 		$settings['enabled'] = (bool) $enabled;
 
 		if ( ! self::save_settings( $settings ) ) {
@@ -316,8 +319,8 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 * @return true|false|WP_Error
 	 */
 	public static function delete_allowlist_rule( $rule_id ) {
-		$settings = self::get_settings();
-		$before = count( $settings['allowlist'] );
+		$settings              = self::get_settings();
+		$before                = count( $settings['allowlist'] );
 		$settings['allowlist'] = array_values(
 			array_filter(
 				$settings['allowlist'],
@@ -326,7 +329,7 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 				}
 			)
 		);
-		if ( $before === count( $settings['allowlist'] ) ) {
+		if ( count( $settings['allowlist'] ) === $before ) {
 			return false;
 		}
 		if ( ! self::save_settings( $settings ) ) {
@@ -344,11 +347,11 @@ final class Aouwal_IP_Blocker_Rules_Repository {
 	 */
 	public static function set_allowlist_rule_enabled( $rule_id, $enabled ) {
 		$settings = self::get_settings();
-		$found = false;
+		$found    = false;
 		foreach ( $settings['allowlist'] as &$rule ) {
 			if ( hash_equals( (string) $rule['id'], (string) $rule_id ) ) {
 				$rule['enabled'] = (bool) $enabled;
-				$found = true;
+				$found           = true;
 				break;
 			}
 		}

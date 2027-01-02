@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Read-only server detection and .htaccess capability inspection.
+ */
 final class Aouwal_IP_Blocker_Server_Capability {
 
 	/**
@@ -84,16 +87,16 @@ final class Aouwal_IP_Blocker_Server_Capability {
 			return array_merge(
 				$server,
 				array(
-					'status'                   => 'unsupported',
-					'htaccess_path'            => '',
-					'file_exists'              => false,
-					'is_regular_file'          => false,
-					'is_symlink'               => false,
-					'file_readable'            => false,
-					'file_writable'            => false,
-					'management_candidate'     => false,
-					'enforcement_verified'     => false,
-					'reason'                   => 'Automatic .htaccess management is only considered for Apache and LiteSpeed. PHP blocking remains the fallback.',
+					'status'               => 'unsupported',
+					'htaccess_path'        => '',
+					'file_exists'          => false,
+					'is_regular_file'      => false,
+					'is_symlink'           => false,
+					'file_readable'        => false,
+					'file_writable'        => false,
+					'management_candidate' => false,
+					'enforcement_verified' => false,
+					'reason'               => 'Automatic .htaccess management is only considered for Apache and LiteSpeed. PHP blocking remains the fallback.',
 				)
 			);
 		}

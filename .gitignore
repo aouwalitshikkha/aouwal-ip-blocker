@@ -4,3 +4,4 @@
 /coverage/
 *.log
 .phpunit.result.cache
+.phpcs.cache

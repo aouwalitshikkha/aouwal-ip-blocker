@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * IP and CIDR validation and normalization utilities.
+ */
 final class Aouwal_IP_Blocker_IP_Validator {
 
 	/**
@@ -26,12 +29,12 @@ final class Aouwal_IP_Blocker_IP_Validator {
 			return false;
 		}
 
-		$packed = @inet_pton( $ip );
+		$packed = inet_pton( $ip );
 		if ( false === $packed ) {
 			return false;
 		}
 
-		$normalized = @inet_ntop( $packed );
+		$normalized = inet_ntop( $packed );
 		return false === $normalized ? false : strtolower( $normalized );
 	}
 
@@ -76,7 +79,7 @@ final class Aouwal_IP_Blocker_IP_Validator {
 			return false;
 		}
 
-		$network = self::mask_packed_address( $packed, $prefix );
+		$network    = self::mask_packed_address( $packed, $prefix );
 		$network_ip = inet_ntop( $network );
 
 		if ( false === $network_ip ) {
@@ -94,13 +97,13 @@ final class Aouwal_IP_Blocker_IP_Validator {
 	 * @return string
 	 */
 	public static function mask_packed_address( $packed, $prefix ) {
-		$length = strlen( $packed );
-		$output = '';
+		$length    = strlen( $packed );
+		$output    = '';
 		$remaining = (int) $prefix;
 
 		for ( $i = 0; $i < $length; $i++ ) {
 			if ( $remaining >= 8 ) {
-				$output .= $packed[ $i ];
+				$output    .= $packed[ $i ];
 				$remaining -= 8;
 				continue;
 			}
@@ -110,8 +113,8 @@ final class Aouwal_IP_Blocker_IP_Validator {
 				continue;
 			}
 
-			$mask = ( 0xFF << ( 8 - $remaining ) ) & 0xFF;
-			$output .= chr( ord( $packed[ $i ] ) & $mask );
+			$mask      = ( 0xFF << ( 8 - $remaining ) ) & 0xFF;
+			$output   .= chr( ord( $packed[ $i ] ) & $mask );
 			$remaining = 0;
 		}
 

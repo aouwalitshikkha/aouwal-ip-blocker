@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Managed .htaccess section markers and content replacer.
+ */
 final class Aouwal_IP_Blocker_Managed_Section {
 
 	const BEGIN_MARKER = '# BEGIN AOUWAL IP BLOCKER';
@@ -48,7 +51,7 @@ final class Aouwal_IP_Blocker_Managed_Section {
 		$offset    = 0;
 
 		while ( $offset < $length ) {
-			$line_no++;
+			++$line_no;
 			$line_length = strcspn( $content, "\r\n", $offset );
 			$line_text   = substr( $content, $offset, $line_length );
 			$line_end    = $offset + $line_length;

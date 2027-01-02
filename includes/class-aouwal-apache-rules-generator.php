@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Pure Apache 2.4 authorization rules generator.
+ */
 final class Aouwal_IP_Blocker_Apache_Rules_Generator {
 
 	/**
