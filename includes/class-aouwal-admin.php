@@ -31,6 +31,7 @@ final class Aouwal_IP_Blocker_Admin {
 		add_action( 'admin_post_aouwal_ip_blocker_enable_server_integration', array( __CLASS__, 'handle_enable_server_integration' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_disable_server_integration', array( __CLASS__, 'handle_disable_server_integration' ) );
 		add_action( 'admin_post_aouwal_ip_blocker_sync_server_integration', array( __CLASS__, 'handle_sync_server_integration' ) );
+		add_action( 'admin_post_aouwal_ip_blocker_restore_server_backup', array( __CLASS__, 'handle_restore_server_backup' ) );
 	}
 
 	/**
@@ -66,7 +67,7 @@ final class Aouwal_IP_Blocker_Admin {
 	 * @return void
 	 */
 	private static function redirect( $notice ) {
-		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_added', 'allow_deleted', 'allow_updated', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enabled', 'server_enable_failed', 'server_disabled', 'server_disable_failed', 'server_synced', 'server_sync_failed', 'server_confirm_required' );
+		$allowed = array( 'added', 'deleted', 'updated', 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_added', 'allow_deleted', 'allow_updated', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enabled', 'server_enable_failed', 'server_disabled', 'server_disable_failed', 'server_synced', 'server_sync_failed', 'server_confirm_required', 'server_restored', 'server_restore_failed' );
 		if ( ! in_array( $notice, $allowed, true ) ) {
 			$notice = 'updated';
 		}
@@ -261,6 +262,21 @@ final class Aouwal_IP_Blocker_Admin {
 	}
 
 	/**
+	 * Restore a verified server integration backup.
+	 *
+	 * @return void
+	 */
+	public static function handle_restore_server_backup() {
+		self::authorize();
+		check_admin_referer( 'aouwal_ip_blocker_restore_server_backup' );
+
+		$backup_file = isset( $_POST['backup_file'] ) ? sanitize_text_field( wp_unslash( $_POST['backup_file'] ) ) : '';
+		$result      = Aouwal_IP_Blocker_Server_Sync::restore_backup( $backup_file );
+
+		self::redirect( isset( $result['status'] ) && 'ok' === $result['status'] ? 'server_restored' : 'server_restore_failed' );
+	}
+
+	/**
 	 * Render the settings screen.
 	 *
 	 * @return void
@@ -296,6 +312,8 @@ final class Aouwal_IP_Blocker_Admin {
 				'server_synced'           => __( 'Server integration synchronized.', 'aouwal-ip-blocker' ),
 				'server_sync_failed'      => __( 'Server integration synchronization did not complete successfully. See the Server integration status for details.', 'aouwal-ip-blocker' ),
 				'server_confirm_required' => __( 'Confirm the server integration warning before enabling.', 'aouwal-ip-blocker' ),
+				'server_restored'         => __( 'The selected backup was restored. A safety backup of the previous state was created first.', 'aouwal-ip-blocker' ),
+				'server_restore_failed'   => __( 'The backup could not be restored. See the Server integration status for details.', 'aouwal-ip-blocker' ),
 			)
 		);
 
@@ -307,7 +325,7 @@ final class Aouwal_IP_Blocker_Admin {
 			<p><?php esc_html_e( 'Block individual IP addresses and CIDR networks from accessing this WordPress website.', 'aouwal-ip-blocker' ); ?></p>
 
 			<?php if ( isset( $notices[ $notice_key ] ) ) : ?>
-				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enable_failed', 'server_disable_failed', 'server_sync_failed', 'server_confirm_required' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
+				<div class="notice <?php echo in_array( $notice_key, array( 'invalid', 'duplicate', 'not_found', 'save_failed', 'allow_invalid', 'allow_duplicate', 'allow_not_found', 'allow_save_failed', 'server_enable_failed', 'server_disable_failed', 'server_sync_failed', 'server_confirm_required', 'server_restore_failed' ), true ) ? 'notice-error' : 'notice-success'; ?> is-dismissible">
 					<p><?php echo esc_html( $notices[ $notice_key ] ); ?></p>
 				</div>
 			<?php endif; ?>
@@ -504,6 +522,60 @@ final class Aouwal_IP_Blocker_Admin {
 					<p class="description"><?php echo esc_html( $server_gate['reason'] ); ?></p>
 				<?php endif; ?>
 			</div>
+
+			<?php
+			$server_backups = Aouwal_IP_Blocker_Server_Sync::backups();
+			if ( ! empty( $server_backups ) ) :
+				?>
+				<div class="aouwal-ip-blocker-server-backups">
+					<h3><?php esc_html_e( 'Server integration backups', 'aouwal-ip-blocker' ); ?></h3>
+					<p class="description"><?php esc_html_e( 'Restoring a backup overwrites the current .htaccess file with the selected backup. A new verified safety backup of the current state is created first.', 'aouwal-ip-blocker' ); ?></p>
+					<table class="widefat striped">
+						<thead>
+							<tr>
+								<th scope="col"><?php esc_html_e( 'Created (UTC)', 'aouwal-ip-blocker' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Size (bytes)', 'aouwal-ip-blocker' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Verified', 'aouwal-ip-blocker' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Actions', 'aouwal-ip-blocker' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $server_backups as $server_backup ) : ?>
+								<tr>
+									<td><?php echo esc_html( '' !== $server_backup['created_at'] ? $server_backup['created_at'] : __( 'Unknown', 'aouwal-ip-blocker' ) ); ?></td>
+									<td><?php echo esc_html( (string) $server_backup['size'] ); ?></td>
+									<td><?php echo $server_backup['verified'] ? esc_html__( 'Yes', 'aouwal-ip-blocker' ) : esc_html__( 'No', 'aouwal-ip-blocker' ); ?></td>
+									<td>
+										<?php if ( $server_backup['verified'] ) : ?>
+											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+												<input type="hidden" name="action" value="aouwal_ip_blocker_restore_server_backup">
+												<input type="hidden" name="backup_file" value="<?php echo esc_attr( $server_backup['file'] ); ?>">
+												<?php wp_nonce_field( 'aouwal_ip_blocker_restore_server_backup' ); ?>
+												<button type="submit" class="button button-small" onclick="return confirm('<?php echo esc_js( __( 'Restore this backup over the current .htaccess file?', 'aouwal-ip-blocker' ) ); ?>')"><?php esc_html_e( 'Restore', 'aouwal-ip-blocker' ); ?></button>
+											</form>
+										<?php else : ?>
+											<?php esc_html_e( 'Unavailable (failed integrity check)', 'aouwal-ip-blocker' ); ?>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( isset( $server_capability['server'] ) && 'nginx' === $server_capability['server'] ) : ?>
+				<?php $nginx_lines = Aouwal_IP_Blocker_Server_Status::nginx_guidance_lines( $settings ); ?>
+				<div class="aouwal-ip-blocker-nginx-guidance">
+					<h3><?php esc_html_e( 'Nginx manual configuration', 'aouwal-ip-blocker' ); ?></h3>
+					<p class="description"><?php esc_html_e( 'This plugin never edits Nginx configuration. Add the following lines inside the server or http block of your Nginx configuration, then run nginx -t and reload Nginx manually. PHP blocking remains active as the fallback.', 'aouwal-ip-blocker' ); ?></p>
+					<?php if ( ! empty( $nginx_lines ) ) : ?>
+						<textarea readonly rows="<?php echo esc_attr( (string) ( count( $nginx_lines ) + 1 ) ); ?>" class="large-text code"><?php echo esc_textarea( implode( "\n", $nginx_lines ) ); ?></textarea>
+					<?php else : ?>
+						<p class="description"><?php esc_html_e( 'No enabled blocking rules are available to generate Nginx directives.', 'aouwal-ip-blocker' ); ?></p>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 
 			<p class="description"><?php esc_html_e( 'A matching block rule returns HTTP 403 Forbidden. Requests for static files served directly by the web server are not processed by WordPress and cannot be blocked by this plugin.', 'aouwal-ip-blocker' ); ?></p>
 		</div>

@@ -336,6 +336,38 @@ final class Aouwal_IP_Blocker_Server_Sync_Test extends TestCase {
 		$this->assertTrue( $state['enabled'] );
 	}
 
+	public function test_restore_backup_refuses_invalid_name_and_records_state() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+
+		$result = Aouwal_IP_Blocker_Server_Sync::restore_backup( '../evil.bak', $this->manager(), $this->candidate() );
+
+		$this->assertSame( 'refused', $result['status'] );
+		$this->assertNotSame( '', $result['error'] );
+		$this->assertSame( $original, file_get_contents( $this->target_path() ) );
+		$this->assertSame( 'refused', Aouwal_IP_Blocker_Server_Sync::get_state()['last_result'] );
+	}
+
+	public function test_restore_backup_wrapper_restores_verified_backup() {
+		$original = "# keep\n";
+		file_put_contents( $this->target_path(), $original );
+		$manager = $this->manager();
+
+		Aouwal_IP_Blocker_Server_Sync::save_state( array( 'enabled' => true ) );
+		$added = Aouwal_IP_Blocker_Server_Sync::sync_rules( $this->settings( true, array( '192.0.2.10' ) ), $this->candidate(), $manager, array() );
+
+		$this->assertSame( 'ok', $added['status'] );
+		$this->assertStringContainsString( 'Require not ip 192.0.2.10', file_get_contents( $this->target_path() ) );
+
+		$restored = Aouwal_IP_Blocker_Server_Sync::restore_backup( $added['backup'], $manager, $this->candidate() );
+
+		$this->assertSame( 'ok', $restored['status'] );
+		$this->assertTrue( $restored['changed'] );
+		$this->assertSame( $added['backup'], $restored['restored_from'] );
+		$this->assertSame( $original, file_get_contents( $this->target_path() ) );
+		$this->assertSame( 'ok', Aouwal_IP_Blocker_Server_Sync::get_state()['last_result'] );
+	}
+
 	public function test_rule_change_with_integration_disabled_records_no_sync_attempt() {
 		$GLOBALS['aouwal_test_options'][ Aouwal_IP_Blocker_Rules_Repository::OPTION_NAME ] = $this->settings( true, array() );
 

@@ -74,9 +74,11 @@ Blocking-rule and global-setting changes trigger synchronization while server in
 
 Before every file modification a timestamped backup is created and verified (size and SHA-256). Backups are stored in the directory defined by AOUWAL_IP_BLOCKER_BACKUP_DIR (default: a sibling aouwal-ip-blocker-backups directory outside the WordPress root), protected with deny rules, and bounded to the 10 most recent backups.
 
-PHP cannot verify Apache AllowOverride or authorization module support. Enabling server integration may cause HTTP 500 errors on hosts that reject these directives. Recovery: using a file manager or FTP, remove everything from the line "# BEGIN AOUWAL IP BLOCKER" through the line "# END AOUWAL IP BLOCKER" in the WordPress root .htaccess file, or restore a backup copy.
+The Server integration section lists verified backups with their creation time and size. Restoring a verified backup overwrites the current .htaccess file with the selected backup and first creates a new verified safety backup of the current state. Unverified backups cannot be restored. Backups are never deleted as part of a failed operation.
 
-Nginx, unknown servers, and sites with AOUWAL_IP_BLOCKER_TRUSTED_PROXIES configured are never modified; PHP blocking remains active. Automatic server-level rules stay disabled behind trusted proxies or Cloudflare until real client IP handling at the origin is verified manually.
+PHP cannot verify Apache AllowOverride or authorization module support. Enabling server integration may cause HTTP 500 errors on hosts that reject these directives. Recovery: using a file manager or FTP, remove everything from the line "# BEGIN AOUWAL IP BLOCKER" through the line "# END AOUWAL IP BLOCKER" in the WordPress root .htaccess file, restore a verified backup from the Server integration section, or restore a backup copy manually.
+
+Nginx, unknown servers, and sites with AOUWAL_IP_BLOCKER_TRUSTED_PROXIES configured are never modified; PHP blocking remains active. Automatic server-level rules stay disabled behind trusted proxies or Cloudflare until real client IP handling at the origin is verified manually. When the detected server is Nginx, the Server integration section shows manual deny directives generated from the current enabled rules; add them to your Nginx server or http block yourself, run nginx -t, and reload Nginx. The plugin never writes Nginx configuration.
 
 A file write is not proof of enforcement. The admin status always reports "Enforcement verified: No".
 

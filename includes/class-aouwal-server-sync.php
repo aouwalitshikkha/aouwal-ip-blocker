@@ -352,6 +352,74 @@ final class Aouwal_IP_Blocker_Server_Sync {
 	}
 
 	/**
+	 * List backups from the default backup directory, newest first.
+	 *
+	 * @return array
+	 */
+	public static function backups() {
+		$manager = new Aouwal_IP_Blocker_Htaccess_Manager( ABSPATH, self::backup_dir(), 10 );
+
+		return $manager->list_backups();
+	}
+
+	/**
+	 * Restore a verified backup as a manual recovery action.
+	 *
+	 * @param string      $backup_file Backup file name (basename only).
+	 * @param object|null $manager     Optional manager override.
+	 * @param array|null  $capability  Optional capability override.
+	 * @return array
+	 */
+	public static function restore_backup( $backup_file, $manager = null, $capability = null ) {
+		$state = self::get_state();
+
+		if ( null === $capability ) {
+			$capability = Aouwal_IP_Blocker_Server_Capability::inspect();
+		}
+
+		$manage = self::can_manage_files( $capability );
+
+		if ( ! $manage['ok'] ) {
+			$result = array(
+				'status'        => 'refused',
+				'changed'       => false,
+				'backup'        => '',
+				'restored_from' => '',
+				'rolled_back'   => false,
+				'error'         => $manage['reason'],
+			);
+		} else {
+			if ( null === $manager ) {
+				if ( ! self::ensure_backup_protection( self::backup_dir() ) ) {
+					$result = array(
+						'status'        => 'refused',
+						'changed'       => false,
+						'backup'        => '',
+						'restored_from' => '',
+						'rolled_back'   => false,
+						'error'         => __( 'The backup directory could not be prepared or protected from web access. The .htaccess file was not modified.', 'aouwal-ip-blocker' ),
+					);
+				} else {
+					$manager = new Aouwal_IP_Blocker_Htaccess_Manager( ABSPATH, self::backup_dir(), 10 );
+				}
+			}
+
+			if ( isset( $manager ) && null !== $manager ) {
+				$result = $manager->restore_backup( $backup_file );
+			}
+		}
+
+		$settings = Aouwal_IP_Blocker_Rules_Repository::get_settings();
+		$rules    = isset( $settings['rules'] ) && is_array( $settings['rules'] ) ? $settings['rules'] : array();
+		$count    = ! empty( $settings['enabled'] ) ? count( Aouwal_IP_Blocker_Apache_Rules_Generator::entries( $rules ) ) : 0;
+
+		$state = self::state_from_result( $state, $result, $capability, $count );
+		self::save_state( $state );
+
+		return array_merge( $result, array( 'state' => $state ) );
+	}
+
+	/**
 	 * Explicitly enable server integration after confirmation.
 	 *
 	 * @param object|null $manager         Optional manager override.
